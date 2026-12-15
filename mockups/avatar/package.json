@@ -1,0 +1,26 @@
+{
+  "name": "mirror-avatar-mockups",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Render harness for the Mirror avatar mockups (M3 step one). Not part of the app bundle.",
+  "scripts": {
+    "check": "tsx scripts/check.ts all",
+    "render": "tsx scripts/render-style.ts",
+    "compare": "tsx scripts/render-compare.ts",
+    "head-test": "tsx scripts/render-head-test.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "~2.6.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}

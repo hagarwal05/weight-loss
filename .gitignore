@@ -1,0 +1,39 @@
+# Dependencies
+node_modules
+mockups/**/node_modules
+
+# Build output
+dist
+dev-dist
+
+# Test output
+coverage
+playwright-report
+test-results
+blob-report
+
+# Local artifacts (screenshots etc.)
+artifacts/
+
+# Secrets and local overrides: never commit keys or personal data
+.env*
+*.local
+*.local.*
+.claude/
+
+# Planning docs and research notes stay out of the public repo: they contain local paths, the
+# owner's employer and other personal context (CLAUDE.md: never commit personal data). The owner
+# decides before the first push whether a scrubbed copy should be published.
+research/
+NEXT_SESSION.md
+DECISIONS.md
+
+# Avatar mockups: rendered PNGs and the mockup workspace's own dependencies
+mockups/avatar/out/
+
+# OS / editor
+.DS_Store
+*.log
+.vscode/*
+!.vscode/extensions.json
+.idea

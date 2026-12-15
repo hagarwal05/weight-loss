@@ -1,0 +1,97 @@
+# Deploy Mirror to GitHub Pages.
+#
+# One-time repo setup: Settings -> Pages -> Build and deployment -> Source must be set to
+# "GitHub Actions" (not "Deploy from a branch"), otherwise the deploy job fails.
+#
+# The base path comes from actions/configure-pages: "/<repo-name>" for a project site
+# (https://<user>.github.io/<repo-name>/), "" for a <name>.github.io user/org site or a custom
+# domain. The build appends "/", so manifest scope/start_url, the SW scope and every asset URL
+# follow it. Routing is hash-based, so Pages needs no SPA 404 rewrite.
+#
+# Origin note: every Pages project site of one account shares the origin https://<user>.github.io,
+# and with it IndexedDB, localStorage and Cache Storage. Pick the final origin (e.g. a dedicated
+# free GitHub organisation, or Vercel) before M2 stores real data: changing it later strands data.
+#
+# Public repo: never commit keys, .env files or personal data. Nothing here uses secrets.
+
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege: the build job (which runs npm ci) can only read the repo and the Pages config
+# (configure-pages needs Pages read). Only the deploy job can write to Pages or mint an OIDC token.
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # No dependency install scripts are needed for typecheck/test/build (sharp is only used by
+      # `npm run icons`, which CI never runs), so don't execute any.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      # The e2e suite is the only check that the bundle actually boots under the strict CSP, the
+      # base path and the service worker, so a broken build never reaches the phone.
+      - name: Install Playwright WebKit
+        run: npx playwright install --with-deps webkit
+
+      - name: End-to-end tests (WebKit, iPhone preset)
+        run: npm run e2e
+        env:
+          CI: 'true'
+
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
+      # Rebuild last: the e2e run built dist/ under its own test base path.
+      - name: Build
+        run: npm run build
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

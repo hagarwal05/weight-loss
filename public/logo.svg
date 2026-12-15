@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t">
+  <title id="t">Mirror</title>
+  <!-- Original logo for Mirror: a friendly round hand mirror with a smiling face. -->
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2fc79f"/>
+      <stop offset="1" stop-color="#0b9c7a"/>
+    </linearGradient>
+    <radialGradient id="glass" cx="0.38" cy="0.32" r="0.85">
+      <stop offset="0" stop-color="#fffdf8"/>
+      <stop offset="1" stop-color="#ffe3cf"/>
+    </radialGradient>
+  </defs>
+  <!-- handle -->
+  <rect x="226" y="372" width="60" height="122" rx="30" fill="#0b9c7a"/>
+  <rect x="210" y="360" width="92" height="32" rx="16" fill="#2fc79f"/>
+  <!-- frame + glass -->
+  <circle cx="256" cy="210" r="196" fill="url(#frame)"/>
+  <circle cx="256" cy="210" r="158" fill="url(#glass)"/>
+  <!-- shine -->
+  <path d="M156 150 a118 118 0 0 1 70 -66" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round" opacity="0.9"/>
+  <!-- face -->
+  <ellipse cx="204" cy="200" rx="17" ry="22" fill="#2b2f3a"/>
+  <ellipse cx="308" cy="200" rx="17" ry="22" fill="#2b2f3a"/>
+  <circle cx="176" cy="252" r="20" fill="#f37e61" opacity="0.55"/>
+  <circle cx="336" cy="252" r="20" fill="#f37e61" opacity="0.55"/>
+  <path d="M202 262 q54 52 108 0" fill="none" stroke="#2b2f3a" stroke-width="16" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      Content Security Policy (meta form; GitHub Pages can't set headers).
+      - script-src 'self': the bundle is external module scripts only; vite-plugin-pwa runs with
+        injectRegister:false (registration happens in app code), so nothing inline is injected.
+      - style-src 'unsafe-inline': React style props, sonner's injected <style>, and Base UI's
+        runtime positioning styles need it. Scripts stay strict.
+      - connect-src: same origin + the AI provider origins from src/lib/aiOrigins.ts
+        (src/lib/csp.test.ts keeps the two in sync).
+      - TODO(M5): the custom OpenAI-compatible provider URL (Qwen/DashScope, Ollama on LAN, ...) is
+        user-defined, so connect-src must be revisited then (e.g. an allowlist the user extends).
+      frame-ancestors / report-uri are ignored in a meta CSP, so they are not listed.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Mirror</title>
+    <meta name="description" content="Mirror: a weight and calorie tracker whose avatar reflects your trend." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcf8f1" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c121a" />
+
+    <!-- Home Screen web app (iOS). -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Mirror" />
+    <!--
+      'default' rather than 'black-translucent': on iOS 27, Home Screen apps can no longer reliably
+      draw under the status bar or set its colour (WebKit bug 325807), so don't depend on it.
+      Layout still pads with env(safe-area-inset-*) in case the content does extend underneath.
+    -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/logo.svg" sizes="any" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" sizes="180x180" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Mirror needs JavaScript to run.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

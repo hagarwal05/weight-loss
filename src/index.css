@@ -1,0 +1,212 @@
+/* Scan only the app for class names: mockups/, research/ and the docs must never shape the
+   production CSS (Tailwind's automatic detection would otherwise read the whole project). */
+@import "tailwindcss" source("../src");
+@source "../index.html";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Mirror theme: "warm wellness" (research/REPORT.md §8.5).
+ * Light base oklch(98% 0.01 80), dark base oklch(18% 0.02 260), teal-green accent for progress,
+ * coral for warmth/celebration. Never red for over-budget (over-budget uses neutral ink).
+ * Light/dark follows prefers-color-scheme (Tailwind's default `dark:` variant is the media query).
+ */
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Nunito Variable", ui-rounded, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-display);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Brand */
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-coral: var(--coral);
+  --color-coral-ink: var(--coral-ink);
+  --color-coral-soft: var(--coral-soft);
+  --color-hero-from: var(--hero-from);
+  --color-hero-via: var(--hero-via);
+  --color-hero-to: var(--hero-to);
+  --color-tabbar: var(--tabbar);
+  --color-fab: var(--fab);
+  --color-fab-foreground: var(--fab-foreground);
+
+  /* --radius = 1rem: cards (rounded-xl) land at ~22px, inside the 20-24px brief. */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --animate-breathe: breathe 4s ease-in-out infinite;
+
+  @keyframes breathe {
+    0%,
+    100% {
+      transform: scale(1, 1);
+    }
+    50% {
+      transform: scale(1.015, 1.025);
+    }
+  }
+}
+
+:root {
+  color-scheme: light dark;
+  --radius: 1rem;
+
+  /* Safe areas go through variables so screenshots/tests can emulate a notch + home indicator. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* Height of the tab bar's interactive row (the safe-area inset is added on top). px, not rem:
+     the tab bar keeps its size at large text sizes, like a native iOS tab bar. */
+  --tabbar-height: 68px;
+
+  --background: oklch(98% 0.01 80);
+  --foreground: oklch(25% 0.025 260);
+  --card: oklch(99.6% 0.004 80);
+  --card-foreground: oklch(25% 0.025 260);
+  --popover: oklch(99.6% 0.004 80);
+  --popover-foreground: oklch(25% 0.025 260);
+  --primary: oklch(70% 0.14 170);
+  --primary-foreground: oklch(22% 0.045 175);
+  --secondary: oklch(95.5% 0.012 80);
+  --secondary-foreground: oklch(25% 0.025 260);
+  --muted: oklch(95.5% 0.012 80);
+  --muted-foreground: oklch(48% 0.022 260);
+  --accent: oklch(94% 0.035 170);
+  --accent-foreground: oklch(25% 0.025 260);
+  /* Destructive actions only (e.g. delete). Never used for calories or weight. */
+  --destructive: oklch(55% 0.17 30);
+  --border: oklch(90% 0.014 80);
+  --input: oklch(88% 0.014 80);
+  --ring: oklch(62% 0.13 170);
+
+  --brand: oklch(70% 0.14 170);
+  --brand-foreground: oklch(22% 0.045 175);
+  --brand-ink: oklch(47% 0.1 172);
+  --brand-soft: oklch(93% 0.045 170);
+  --coral: oklch(72% 0.15 35);
+  --coral-ink: oklch(53% 0.14 35);
+  --coral-soft: oklch(94% 0.035 40);
+  --hero-from: oklch(95% 0.04 60);
+  --hero-via: oklch(96.5% 0.025 100);
+  --hero-to: oklch(94% 0.045 168);
+  --tabbar: oklch(99.6% 0.004 80);
+  /* FAB: a deeper teal than --primary so its edge reaches 3:1 against the tab bar (3.3:1);
+     the + glyph stays at 5:1. */
+  --fab: oklch(62% 0.13 170);
+  --fab-foreground: oklch(22% 0.045 175);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(18% 0.02 260);
+    --foreground: oklch(95% 0.01 80);
+    --card: oklch(22.5% 0.022 260);
+    --card-foreground: oklch(95% 0.01 80);
+    --popover: oklch(24% 0.022 260);
+    --popover-foreground: oklch(95% 0.01 80);
+    --primary: oklch(72% 0.13 170);
+    --primary-foreground: oklch(18% 0.04 175);
+    --secondary: oklch(27% 0.022 260);
+    --secondary-foreground: oklch(95% 0.01 80);
+    --muted: oklch(27% 0.022 260);
+    --muted-foreground: oklch(74% 0.018 260);
+    --accent: oklch(30% 0.05 172);
+    --accent-foreground: oklch(95% 0.01 80);
+    --destructive: oklch(70% 0.15 30);
+    --border: oklch(100% 0 0 / 10%);
+    --input: oklch(100% 0 0 / 15%);
+    --ring: oklch(72% 0.12 170);
+
+    --brand: oklch(72% 0.13 170);
+    --brand-foreground: oklch(18% 0.04 175);
+    --brand-ink: oklch(80% 0.12 170);
+    --brand-soft: oklch(30% 0.05 172);
+    --coral: oklch(74% 0.14 38);
+    --coral-ink: oklch(80% 0.12 40);
+    --coral-soft: oklch(30% 0.045 40);
+    --hero-from: oklch(26% 0.04 285);
+    --hero-via: oklch(24% 0.03 240);
+    --hero-to: oklch(27% 0.05 190);
+    --tabbar: oklch(22.5% 0.022 260);
+    --fab: oklch(72% 0.13 170);
+    --fab-foreground: oklch(18% 0.04 175);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  /*
+   * iOS Larger Text (Dynamic Type): on iPhone the root size follows Settings > Display & Brightness
+   * > Text Size (17px at the default size), so every rem-based size scales with it (REPORT §8.7).
+   * Gated on -webkit-touch-callout, which only iOS/iPadOS WebKit supports: desktop Safari would
+   * resolve -apple-system-body to 13px. The tab bar is sized in px and doesn't scale, like iOS.
+   */
+  @supports (-webkit-touch-callout: none) and (font: -apple-system-body) {
+    html {
+      font: -apple-system-body;
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+  }
+  body {
+    @apply min-h-dvh bg-background text-base text-foreground antialiased;
+    /* Base UI / shadcn Drawer: iOS Safari positions the overlay absolutely and needs a positioned body. */
+    position: relative;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #root {
+    /* Separate stacking context so portalled popups always sit above page content (Base UI).
+       Popups and the toast layer are <body> children outside #root (src/app/App.tsx), so toasts
+       (sonner, z-index 999999999) stay above an open sheet (z-50) and outside its `inert`. */
+    isolation: isolate;
+  }
+  /* Metrics always use tabular figures. */
+  .metric {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
