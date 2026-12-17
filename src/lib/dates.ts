@@ -1,5 +1,10 @@
 /** Small calendar helpers (date-fns arrives with the data layer in M2). Local time throughout. */
 
+/**
+ * First instant of the local day. In zones whose DST change skips local midnight (Santiago, Havana,
+ * Beirut) that is 01:00, not 00:00, so never compare days by epoch milliseconds: use the YYYY-MM-DD
+ * keys in src/domain/dayKey.ts for day arithmetic.
+ */
 export function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }

@@ -72,6 +72,8 @@ export interface Goal {
   /** At most one active goal per user. */
   active: boolean
   createdAt: number
+  /** Bumped on every write (activate/deactivate included). Optional so older rows/backups still load. */
+  updatedAt?: number
 }
 
 export interface Nutrients {
@@ -102,6 +104,8 @@ export interface Food {
   favorite: boolean
   lastUsedAt: number | null
   createdAt: number
+  /** Bumped on every write. Optional so older rows/backups still load. */
+  updatedAt?: number
 }
 
 /** Present on a meal item that came from an AI estimate (REPORT §5.3, §5.4). */
@@ -148,6 +152,8 @@ export interface SavedMeal {
   kcal: number
   lastUsedAt: number | null
   createdAt: number
+  /** Bumped on every write. Optional so older rows/backups still load. */
+  updatedAt?: number
 }
 
 export interface AvatarRow {

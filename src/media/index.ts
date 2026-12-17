@@ -1,0 +1,6 @@
+export { MediaError, isMediaError } from './errors'
+export type { MediaErrorKind } from './errors'
+export { HEIC_MESSAGE, MAX_INPUT_BYTES, resizeForAi } from './resizeImage'
+export type { ResizeOptions, ResizedImage } from './resizeImage'
+export { THUMB_MAX_BYTES, makeThumb } from './thumbnail'
+export { base64ToBytes, blobToBase64, bytesToBase64 } from './base64'
