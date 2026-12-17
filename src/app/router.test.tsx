@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { createAppRouter } from './router'
 
 describe('router', () => {
-  it('has exactly the four tab routes', () => {
+  it('has the four tab routes plus the avatar lab', () => {
     const router = createAppRouter(createMemoryHistory({ initialEntries: ['/'] }))
     const paths = Object.keys(router.routesByPath).sort()
-    expect(paths).toEqual(['/', '/calendar', '/log', '/you'])
+    expect(paths).toEqual(['/', '/calendar', '/lab', '/log', '/you'])
   })
 
   it('uses hash history by default so GitHub Pages never needs SPA rewrites', async () => {

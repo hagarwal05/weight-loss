@@ -1,3 +1,4 @@
+import { seedApp } from './helpers/seed'
 import { expect, test, type Page } from '@playwright/test'
 
 /** Same default as playwright.config.ts, so the suite follows E2E_BASE_PATH. */
@@ -42,6 +43,10 @@ async function expectReachable(page: Page, name: RegExp | string) {
 }
 
 test.describe('Mirror shell', () => {
+  test.beforeEach(async ({ page }) => {
+    await seedApp(page)
+  })
+
   test('loads the app under the base path', async ({ page }) => {
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))

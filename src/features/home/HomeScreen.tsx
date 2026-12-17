@@ -5,7 +5,7 @@ import { MilestoneBadge } from '@/components/MilestoneBadge'
 import { AvatarPlaceholder, EmptyRing, EmptySparkline } from '@/components/placeholders'
 import { greetingFor } from '@/lib/dates'
 import { useNow } from '@/lib/useNow'
-import { announcePlaceholder, getLogAction } from '../logActions'
+import { getLogAction, runLogAction } from '@/app/logActions'
 
 const QUICK_LOG = (['weigh-in', 'photo', 'describe'] as const).map(getLogAction)
 
@@ -114,7 +114,7 @@ export function HomeScreen() {
                 <button
                   key={action.id}
                   type="button"
-                  onClick={() => announcePlaceholder(action)}
+                  onClick={() => runLogAction(action)}
                   className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border bg-card px-2 py-2 text-sm font-semibold outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/60 active:scale-[0.98] active:bg-muted"
                 >
                   <Icon aria-hidden="true" className="size-5 text-brand-ink" strokeWidth={2.2} />

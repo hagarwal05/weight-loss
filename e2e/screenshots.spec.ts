@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { seedApp } from './helpers/seed'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -35,6 +36,10 @@ async function settle(page: Page) {
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} mode`, () => {
+  test.beforeEach(async ({ page }) => {
+    await seedApp(page)
+  })
+
     test.use({ colorScheme: scheme, reducedMotion: 'reduce' })
 
     for (const tab of TABS) {

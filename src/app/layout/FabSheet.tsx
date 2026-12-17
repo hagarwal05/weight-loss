@@ -10,9 +10,8 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from '@/components/ui/drawer'
-import { MilestoneBadge } from '@/components/MilestoneBadge'
 import { cn } from '@/lib/utils'
-import { announcePlaceholder, LOG_ACTIONS, type LogAction } from '../logActions'
+import { LOG_ACTIONS, runLogAction, type LogAction } from '../logActions'
 import { FAB_LABEL } from '../tabs'
 
 const TONES: Record<LogAction['id'], string> = {
@@ -28,7 +27,8 @@ export function FabSheet() {
 
   const choose = (action: LogAction) => {
     setOpen(false)
-    announcePlaceholder(action)
+    // Let the chooser finish closing before the flow's sheet opens (one modal at a time).
+    window.setTimeout(() => runLogAction(action), 180)
   }
 
   return (
@@ -43,9 +43,7 @@ export function FabSheet() {
         <div className="mx-auto w-full max-w-lg px-[16px] pb-[calc(var(--safe-bottom)+1rem)]">
           <DrawerHeader className="px-1 pt-2 text-left group-data-[swipe-axis=y]/drawer-popup:text-left">
             <DrawerTitle className="font-display text-2xl font-extrabold">What would you like to log?</DrawerTitle>
-            <DrawerDescription className="text-base text-balance">
-              Logging arrives over the next milestones. Here’s what’s coming.
-            </DrawerDescription>
+            <DrawerDescription className="text-base text-balance">Pick one. Everything stays on this phone.</DrawerDescription>
           </DrawerHeader>
           {/* Two tiles per row, one per row once large text would make two too narrow (8.5rem
               grows with the text size; the gutters are px). */}
@@ -66,7 +64,7 @@ export function FabSheet() {
                       <Icon className="size-6" strokeWidth={2.1} />
                     </span>
                     <span className="font-semibold leading-tight">{action.label}</span>
-                    <MilestoneBadge milestone={action.milestone} className="mt-auto" />
+                    <span className="text-sm text-muted-foreground">{action.blurb}</span>
                   </button>
                 </li>
               )

@@ -100,3 +100,19 @@ export function makeThumb(bytes: number[] = [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4,
 export async function blobBytes(blob: Blob): Promise<number[]> {
   return [...new Uint8Array(await blob.arrayBuffer())]
 }
+
+/**
+ * A fresh app DB with a finished onboarding (profile + flag), so shell/screen tests render the tabs
+ * instead of the onboarding gate. Returns the db; call disposeDb in afterEach.
+ */
+export async function useOnboardedAppDb(profile: Partial<import('@/db/types').Profile> = {}): Promise<MirrorDB> {
+  const db = await useFreshAppDb()
+  const now = Date.now()
+  await db.profiles.put({
+    userId: 'local', displayName: null, heightCm: 175, sex: null, birthYear: 1990, pal: 1.55,
+    unitsPref: 'metric', ethnicityCutoffs: false, dayCutoffHour: 3, adultConfirmed: true,
+    createdAt: now, updatedAt: now, ...profile,
+  })
+  await db.settings.put({ userId: 'local', key: 'onboardingDone', value: true, updatedAt: now })
+  return db
+}

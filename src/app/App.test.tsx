@@ -1,8 +1,9 @@
+import 'fake-indexeddb/auto'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { createAppRouter } from './router'
 import { FAB_LABEL } from './tabs'
@@ -24,6 +25,17 @@ afterEach(() => {
     toast.dismiss()
   })
   document.getElementById('root')?.remove()
+})
+
+import { disposeDb, useOnboardedAppDb } from '@/test/db'
+import type { MirrorDB } from '@/db'
+
+let testDb: MirrorDB
+beforeEach(async () => {
+  testDb = await useOnboardedAppDb()
+})
+afterEach(async () => {
+  await disposeDb(testDb)
 })
 
 describe('App toast layer', () => {

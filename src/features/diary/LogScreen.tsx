@@ -1,13 +1,12 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Coffee, Cookie, NotebookPen, Sandwich, Search, UtensilsCrossed, type LucideIcon } from 'lucide-react'
 import { EmptyState } from '@/components/EmptyState'
-import { MilestoneBadge } from '@/components/MilestoneBadge'
 import { PageHeader } from '@/components/PageHeader'
 import { EmptyRing } from '@/components/placeholders'
 import { isSameDay, lastNDays } from '@/lib/dates'
 import { useNow } from '@/lib/useNow'
 import { cn } from '@/lib/utils'
-import { announcePlaceholder, getLogAction } from '../logActions'
+import { getLogAction, runLogAction } from '@/app/logActions'
 
 const MEALS: readonly { name: string; icon: LucideIcon }[] = [
   { name: 'Breakfast', icon: Coffee },
@@ -94,12 +93,11 @@ export function LogScreen() {
             the badge drops below instead of overlapping the label. */}
         <button
           type="button"
-          onClick={() => announcePlaceholder(SEARCH_ACTION)}
+          onClick={() => runLogAction(SEARCH_ACTION)}
           className="flex min-h-12 w-full flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[24px] border bg-card px-4 py-2 text-left text-muted-foreground outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/60 active:bg-muted"
         >
           <Search aria-hidden="true" className="size-5 shrink-0" />
           <span className="min-w-0 flex-auto">Search foods</span>
-          <MilestoneBadge milestone={SEARCH_ACTION.milestone} />
         </button>
         <ul className="flex flex-wrap gap-2" aria-label="Food shortcuts (coming in M4)">
           {SHORTCUTS.map((label) => (

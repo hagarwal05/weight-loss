@@ -1,7 +1,8 @@
+import 'fake-indexeddb/auto'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createAppRouter } from '../router'
 import { FAB_LABEL } from '../tabs'
 
@@ -16,6 +17,17 @@ async function renderAt(path: string) {
   await screen.findByRole('navigation', { name: 'Main' })
   return router
 }
+
+import { disposeDb, useOnboardedAppDb } from '@/test/db'
+import type { MirrorDB } from '@/db'
+
+let testDb: MirrorDB
+beforeEach(async () => {
+  testDb = await useOnboardedAppDb()
+})
+afterEach(async () => {
+  await disposeDb(testDb)
+})
 
 describe('TabBar', () => {
   it('renders four labelled tab links and a FAB with an accessible name', async () => {
