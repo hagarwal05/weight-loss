@@ -503,7 +503,8 @@ describe('shareOrDownload', () => {
     const share = vi.fn().mockRejectedValue(Object.assign(new Error('needs a user gesture'), { name: 'NotAllowedError' }))
     const { doc, link } = fakeDoc()
     const result = await shareOrDownload(blob(), 'b.json', { nav: { canShare: () => true, share }, doc, url: fakeUrl() })
-    expect(result).toEqual({ path: 'download', completed: true })
+    // The file went out, but an iOS home-screen app may drop it where nobody can find it: not a confirmed backup.
+    expect(result).toEqual({ path: 'download', completed: false, unconfirmed: true })
     expect(link.click).toHaveBeenCalledOnce()
   })
 

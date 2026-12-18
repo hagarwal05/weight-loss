@@ -18,6 +18,7 @@ function sameShape(value: unknown, template: unknown): boolean {
  *  - With a Zod schema: the parsed value, or undefined when unset/invalid. Give the schema
  *    `.default(x)` or `.catch(x)` to always get a value.
  *  - With a plain default: the stored value, or the default when unset or of a different JS type.
+ *    A `null` default matches only a stored `null`; use a schema for nullable numbers and strings.
  */
 export function getSetting<S extends z.ZodType>(key: string, schema: S, userId?: UserId): Promise<z.output<S> | undefined>
 export function getSetting<T>(key: string, fallback: T, userId?: UserId): Promise<T>

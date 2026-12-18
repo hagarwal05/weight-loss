@@ -31,6 +31,7 @@ export {
   bumpEntryCounter,
   evaluateNudge,
 } from './backupState'
+export { prepareBackup, type PreparedBackup } from './backupPrep'
 export {
   BACKUP_MIME,
   backupFilename,

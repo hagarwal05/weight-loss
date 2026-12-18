@@ -22,21 +22,24 @@ export default defineConfig({
   },
   projects: [
     {
+      // The shared gate (deploy.yml): top-level specs only. The feature folders (e2e/core, home,
+      // diary, ai) have their own configs, private build dirs and ports for their screenshot runs.
       name: 'iphone',
-      testIgnore: /(screenshots|update-flow)\.spec\.ts/,
+      testMatch: /e2e\/[^/]+\.spec\.ts$/,
+      testIgnore: /e2e\/(screenshots|update-flow)\.spec\.ts$/,
       use: { ...iPhone, browserName: 'webkit' },
     },
     {
       // Opt-in (`npm run e2e:update`): rebuilds dist/ mid-test to simulate a redeploy.
       name: 'update-flow',
-      testMatch: /update-flow\.spec\.ts/,
+      testMatch: /e2e\/update-flow\.spec\.ts$/,
       fullyParallel: false,
       use: { ...iPhone, browserName: 'webkit' },
     },
     {
       // iPhone 12-17 logical size (390x844 @3x) for the design-review screenshots in artifacts/m1.
       name: 'screenshots',
-      testMatch: /screenshots\.spec\.ts/,
+      testMatch: /e2e\/screenshots\.spec\.ts$/,
       use: {
         ...iPhone,
         browserName: 'webkit',

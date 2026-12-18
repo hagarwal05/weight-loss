@@ -167,6 +167,7 @@ const aad = (providerId: string) => encoder.encode(`${AAD_PREFIX}${providerId}`)
 export function createKeyVault(store: SecretStore, cryptoImpl: Crypto = globalThis.crypto): KeyVault {
   const subtle = cryptoImpl?.subtle
   let wrapMemo: Promise<{ key: CryptoKey; fallback: boolean }> | null = null
+  let wrapSettled = false
 
   function requireCrypto(): SubtleCrypto {
     if (!subtle) throw new KeyVaultError('crypto-unavailable', "This browser can't encrypt the key on this device (no Web Crypto). The key was not saved.")
@@ -202,11 +203,26 @@ export function createKeyVault(store: SecretStore, cryptoImpl: Crypto = globalTh
     }
   }
 
-  function wrapKey() {
-    wrapMemo ??= loadOrCreateWrap().catch((error: unknown) => {
-      wrapMemo = null // let a later call retry
-      throw error
-    })
+  async function wrapKey() {
+    // The table can be emptied behind this vault's back (wipeAllData, a restore). A memo whose record is
+    // gone would encrypt the next key with a key that no longer exists, unreadable after a relaunch.
+    // Only a memo that has finished loading is checked: while the first load is in flight the record
+    // isn't written yet, and concurrent callers must keep sharing that one load.
+    if (wrapMemo && wrapSettled && (await store.get(WRAP_ID)) === undefined) wrapMemo = null
+    if (!wrapMemo) {
+      wrapSettled = false
+      const loading: Promise<{ key: CryptoKey; fallback: boolean }> = loadOrCreateWrap().then(
+        (wrap) => {
+          if (wrapMemo === loading) wrapSettled = true
+          return wrap
+        },
+        (error: unknown) => {
+          if (wrapMemo === loading) wrapMemo = null // let a later call retry
+          throw error
+        },
+      )
+      wrapMemo = loading
+    }
     return wrapMemo
   }
 
@@ -254,6 +270,7 @@ export function createKeyVault(store: SecretStore, cryptoImpl: Crypto = globalTh
 
     async wipe() {
       wrapMemo = null
+      wrapSettled = false
       await store.clear()
     },
 

@@ -49,10 +49,16 @@ export interface ShareResult {
   /** Which path ran: the iOS/Android share sheet or a plain file download. */
   path: 'share' | 'download'
   /**
-   * False only when the user dismissed the share sheet. Callers must not mark the data as backed up
-   * (markBackedUp) unless this is true. Cancelling is not an error.
+   * False when the user dismissed the share sheet, or when the file went out as a fallback download
+   * nobody can vouch for (`unconfirmed`). Callers must not mark the data as backed up (markBackedUp)
+   * unless this is true. Cancelling is not an error.
    */
   completed: boolean
+  /**
+   * The share sheet was refused (usually the tap had expired) so the file was downloaded instead. In an iOS
+   * home-screen app that download may land nowhere the user can find, so only they can say it saved.
+   */
+  unconfirmed?: boolean
 }
 
 function isAbort(err: unknown): boolean {
@@ -90,9 +96,12 @@ export async function shareOrDownload(blob: Blob, filename: string, deps: ShareD
       return { path: 'share', completed: true }
     } catch (err) {
       if (isAbort(err)) return { path: 'share', completed: false }
-      // Any other refusal (NotAllowedError, DataError, ...): fall through to the download path.
+      // Any other refusal (NotAllowedError, DataError, ...): download instead, but don't vouch for it.
+      download(blob, filename, deps)
+      return { path: 'download', completed: false, unconfirmed: true }
     }
   }
+  // No share sheet to try (desktop browsers): a download is the normal, reliable way there.
   download(blob, filename, deps)
   return { path: 'download', completed: true }
 }

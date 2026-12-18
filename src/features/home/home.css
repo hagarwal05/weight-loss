@@ -1,0 +1,181 @@
+/*
+ * Home hero backdrop (REPORT §8.3): a full-bleed gradient that follows the time of day, or the
+ * backdrop picked in the avatar editor. Light + dark are tuned separately; the top edge always
+ * starts from --background so it matches theme-color (the iOS status-bar strip).
+ */
+.home-hero {
+  --bd-1: oklch(94.5% 0.05 45);
+  --bd-2: oklch(96.5% 0.035 85);
+  --bd-3: oklch(94.5% 0.05 165);
+  --glow: oklch(100% 0 0 / 0.7);
+  --ground: oklch(35% 0.05 60 / 0.16);
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(to bottom, var(--background) 0%, var(--bd-1) 22%, var(--bd-2) 60%, var(--bd-3) 100%);
+}
+
+/* Panel variant (the editor preview): no fade from the page colour. */
+.home-hero[data-panel] {
+  background: linear-gradient(to bottom, var(--bd-1), var(--bd-2) 55%, var(--bd-3));
+}
+
+.home-hero[data-period='dawn'] {
+  --bd-1: oklch(94.5% 0.05 45);
+  --bd-2: oklch(96.5% 0.035 85);
+  --bd-3: oklch(94.5% 0.05 165);
+}
+.home-hero[data-period='day'] {
+  --bd-1: var(--hero-from);
+  --bd-2: var(--hero-via);
+  --bd-3: var(--hero-to);
+}
+.home-hero[data-period='dusk'] {
+  --bd-1: oklch(94% 0.05 60);
+  --bd-2: oklch(94.5% 0.045 20);
+  --bd-3: oklch(92.5% 0.05 300);
+}
+.home-hero[data-period='night'] {
+  --bd-1: oklch(93% 0.035 270);
+  --bd-2: oklch(92% 0.04 285);
+  --bd-3: oklch(91% 0.05 250);
+}
+
+/*
+ * Picked backdrops: one light and one hand-tuned dark pair per id (mixing a pastel into the dark
+ * page colour just renders flat slate, so the dark pairs are chosen, not derived). The editor's
+ * swatches read the same variables, so what you pick is what you get in either theme. The light
+ * values mirror BACKGROUNDS in src/avatar/palettes.ts (a test keeps them in step).
+ */
+:root {
+  --bg-peach-1: #ffe8d6;
+  --bg-peach-2: #fbd3c0;
+  --bg-mint-1: #ddf3ea;
+  --bg-mint-2: #bde3d6;
+  --bg-sky-1: #dcebfa;
+  --bg-sky-2: #bfd8f2;
+  --bg-lavender-1: #e9e1f7;
+  --bg-lavender-2: #d3c6ee;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-peach-1: oklch(31% 0.055 50);
+    --bg-peach-2: oklch(26% 0.06 38);
+    --bg-mint-1: oklch(30% 0.045 170);
+    --bg-mint-2: oklch(25% 0.05 178);
+    --bg-sky-1: oklch(30% 0.05 245);
+    --bg-sky-2: oklch(25% 0.06 252);
+    --bg-lavender-1: oklch(30% 0.06 295);
+    --bg-lavender-2: oklch(26% 0.07 285);
+  }
+}
+.home-hero[data-bg='peach'] {
+  --stop-top: var(--bg-peach-1);
+  --stop-bottom: var(--bg-peach-2);
+}
+.home-hero[data-bg='mint'] {
+  --stop-top: var(--bg-mint-1);
+  --stop-bottom: var(--bg-mint-2);
+}
+.home-hero[data-bg='sky'] {
+  --stop-top: var(--bg-sky-1);
+  --stop-bottom: var(--bg-sky-2);
+}
+.home-hero[data-bg='lavender'] {
+  --stop-top: var(--bg-lavender-1);
+  --stop-bottom: var(--bg-lavender-2);
+}
+
+/* A backdrop picked in the editor: its two stops, blended through the middle. */
+.home-hero[data-custom] {
+  --bd-1: var(--stop-top);
+  --bd-2: color-mix(in oklch, var(--stop-top), var(--stop-bottom) 50%);
+  --bd-3: var(--stop-bottom);
+}
+
+/* Soft spotlight behind the avatar, plus the ground shadow under its feet. */
+.home-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(58% 40% at 50% 86%, var(--glow), transparent 72%);
+}
+.home-ground {
+  background: radial-gradient(closest-side, var(--ground), transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  .home-hero {
+    --glow: oklch(100% 0 0 / 0.07);
+    --ground: oklch(0% 0 0 / 0.35);
+  }
+  .home-hero[data-period='dawn'] {
+    --bd-1: oklch(27% 0.05 20);
+    --bd-2: oklch(25% 0.04 50);
+    --bd-3: oklch(27% 0.05 180);
+  }
+  .home-hero[data-period='dusk'] {
+    --bd-1: oklch(27% 0.05 40);
+    --bd-2: oklch(25% 0.06 10);
+    --bd-3: oklch(26% 0.06 300);
+  }
+  .home-hero[data-period='night'] {
+    --bd-1: oklch(22% 0.04 270);
+    --bd-2: oklch(21% 0.05 285);
+    --bd-3: oklch(24% 0.06 250);
+  }
+  /* Picked backdrops win over the time-of-day rules above (same specificity, so order decides). */
+  .home-hero[data-custom] {
+    --bd-1: var(--stop-top);
+    --bd-2: color-mix(in oklch, var(--stop-top), var(--stop-bottom) 50%);
+    --bd-3: var(--stop-bottom);
+  }
+  /* A picked id without a tuned pair (a future palette entry) still gets a dark-safe wash. */
+  .home-hero[data-custom]:not([data-bg='peach'], [data-bg='mint'], [data-bg='sky'], [data-bg='lavender']) {
+    --bd-1: color-mix(in oklch, var(--stop-top) 24%, var(--background));
+    --bd-2: color-mix(in oklch, color-mix(in oklch, var(--stop-top), var(--stop-bottom) 50%) 28%, var(--background));
+    --bd-3: color-mix(in oklch, var(--stop-bottom) 32%, var(--background));
+  }
+}
+
+/* The hero's own content sits above the glow layer. */
+.home-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Speech bubble tail, pointing down at the avatar. */
+.home-bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -8px;
+  border: 8px solid transparent;
+  border-top-color: var(--card);
+}
+
+/* Little hearts that float up when the avatar reacts. Not rendered at all under reduced motion. */
+.home-burst {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-burst {
+    display: flex;
+    animation: home-float 1.4s ease-out forwards;
+  }
+}
+@keyframes home-float {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.6);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-46px) scale(1.15);
+  }
+}

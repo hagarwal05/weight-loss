@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process'
 import { resolve } from 'node:path'
+import { seedApp } from './helpers/seed'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -18,8 +19,26 @@ function redeploy() {
   execSync('npx vite build', { cwd: ROOT, env: { ...process.env, BASE_PATH }, stdio: 'pipe' })
 }
 
+/** Diagnostics is collapsed on You (and again after every reload), so expand it before reading it. */
+async function openDiagnostics(page: Page) {
+  const toggle = page.getByRole('button', { name: 'Diagnostics' })
+  await toggle.waitFor()
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+}
+
+async function diag(page: Page, id: string) {
+  await openDiagnostics(page)
+  return page.getByTestId(id)
+}
+
+/** null while the page is mid-reload, so expect.poll simply tries again. */
 async function builtAt(page: Page) {
-  return page.locator('[data-built-at]').getAttribute('data-built-at')
+  try {
+    await openDiagnostics(page)
+    return await page.locator('[data-built-at]').getAttribute('data-built-at', { timeout: 2_000 })
+  } catch {
+    return null
+  }
 }
 
 test.describe.configure({ mode: 'serial' })
@@ -27,19 +46,21 @@ test.describe.configure({ mode: 'serial' })
 test('prompted update and cold-start auto-apply', async ({ page }) => {
   test.setTimeout(240_000)
 
-  await page.goto('./#/you')
+  // Past onboarding (a fresh profile-less DB would sit on the install gate), straight to You.
+  await seedApp(page, {}, './#/you')
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30_000 })
-  await expect(page.getByTestId('diag-sw-controlled')).toHaveText('yes')
+  await expect(await diag(page, 'diag-sw-controlled')).toHaveText('yes')
   const buildA = await builtAt(page)
   expect(buildA).toBeTruthy()
 
   // --- 1. prompt mode -------------------------------------------------------------------------
   await page.waitForTimeout(1100) // distinct build timestamp
   redeploy()
+  await openDiagnostics(page)
   await page.getByRole('button', { name: 'Check for update' }).click()
   const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Update available' })
   await expect(toast).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByTestId('diag-sw-waiting')).toHaveText('yes')
+  await expect(await diag(page, 'diag-sw-waiting')).toHaveText('yes')
   if (process.env.UPDATE_SCREENSHOT) {
     await page.waitForTimeout(500)
     await page.screenshot({ path: process.env.UPDATE_SCREENSHOT })
@@ -49,29 +70,30 @@ test('prompted update and cold-start auto-apply', async ({ page }) => {
   await expect.poll(() => builtAt(page), { timeout: 30_000 }).not.toBe(buildA)
   const buildB = await builtAt(page)
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Mirror updated' })).toBeVisible({ timeout: 10_000 })
-  await expect(page.getByTestId('diag-sw-waiting')).toHaveText('no')
+  await expect(await diag(page, 'diag-sw-waiting')).toHaveText('no')
 
   // --- 2. cold start ----------------------------------------------------------------------------
   await page.waitForTimeout(1100)
   redeploy()
   // visibilitychange → visible is what wakes the check on iOS.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-  await expect(page.getByTestId('diag-sw-waiting')).toHaveText('yes', { timeout: 30_000 })
+  await expect(await diag(page, 'diag-sw-waiting')).toHaveText('yes', { timeout: 30_000 })
   expect(await builtAt(page)).toBe(buildB)
 
   await page.reload() // "relaunch" with a worker already waiting
   await expect.poll(() => builtAt(page), { timeout: 30_000 }).not.toBe(buildB)
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Mirror updated' })).toBeVisible({ timeout: 10_000 })
-  await expect(page.getByTestId('diag-sw-waiting')).toHaveText('no')
+  await expect(await diag(page, 'diag-sw-waiting')).toHaveText('no')
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Update available' })).toHaveCount(0)
 })
 
 test('the update toast raised while the log sheet is open can be tapped', async ({ page }) => {
   test.setTimeout(180_000)
 
-  await page.goto('./#/you')
+  // Past onboarding (a fresh profile-less DB would sit on the install gate), straight to You.
+  await seedApp(page, {}, './#/you')
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30_000 })
-  await expect(page.getByTestId('diag-sw-controlled')).toHaveText('yes')
+  await expect(await diag(page, 'diag-sw-controlled')).toHaveText('yes')
   const before = await builtAt(page)
   expect(before).toBeTruthy()
 

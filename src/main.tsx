@@ -1,3 +1,4 @@
+import './lib/zodSetup'
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource-variable/nunito/wght.css'
 import './index.css'

@@ -54,6 +54,10 @@ describe('getSetting / setSetting', () => {
     await setSetting('nullable', null)
     expect(await getSetting<string | null>('nullable', null)).toBeNull()
     expect(await getSetting('nullable', 'x')).toBe('x')
+    // The documented pitfall: a null default can't match a stored number, so a schema is the way to read one.
+    await setSetting('stamp', 1234)
+    expect(await getSetting<number | null>('stamp', null)).toBeNull()
+    expect(await getSetting('stamp', z.number().nullable().catch(null))).toBe(1234)
   })
 
   it('round-trips structured values', async () => {

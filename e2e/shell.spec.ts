@@ -112,19 +112,24 @@ test.describe('Mirror shell', () => {
       await expect(sheet.getByRole('button', { name: new RegExp(`^${label.replace('/', '\\/')}`) })).toBeVisible()
     }
 
+    // The chooser closes and the real Photo flow takes its place in the shared sheet (no key yet, so
+    // it offers AI setup and a manual way to log instead of a dead end).
     await sheet.getByRole('button', { name: /^Photo/ }).click()
-    await expect(sheet).toBeHidden()
-    await expect(page.getByText('Photo arrives in M5')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Photo estimate' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Set up AI' })).toBeVisible()
   })
 
   test('a toast stays on top of an open sheet, outside the inert app, and takes taps', async ({ page }) => {
     await page.goto('./')
-    // Raise a toast, then open the sheet over it (in the shell only placeholder toasts exist; the
-    // update-flow spec covers a toast *raised* while the sheet is open, and tapping its action).
+    // Raise a real toast (a weigh-in's "Weighed in" with Undo), then open the sheet over it. The
+    // update-flow spec covers a toast *raised* while the sheet is open, and tapping its action.
     await page.getByRole('button', { name: 'Add entry' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: /^Photo/ }).click()
-    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Photo arrives in M5' })
+    await page.getByRole('dialog').getByRole('button', { name: /^Weigh in/ }).click()
+    await page.getByRole('textbox', { name: 'Weight' }).fill('80')
+    await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Weighed in' })
     await expect(toast).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeHidden()
     await page.getByRole('button', { name: 'Add entry' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
 
@@ -222,10 +227,12 @@ test.describe('Mirror shell', () => {
     }
   })
 
-  test('the Log search field is a button that explains when search arrives', async ({ page }) => {
+  test('the Log search field opens the real Add food sheet', async ({ page }) => {
     await page.goto('./#/log')
     await page.getByRole('button', { name: /Search foods/ }).click()
-    await expect(page.getByText('Search / Quick add arrives in M4')).toBeVisible()
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByRole('heading', { name: 'Add food' })).toBeVisible()
+    await expect(sheet.getByRole('searchbox').or(sheet.getByRole('textbox')).first()).toBeVisible()
   })
 
   test('the licence notices ship with the build', async ({ page, request }) => {
@@ -279,9 +286,11 @@ test.describe('Mirror shell', () => {
     expect(new URL(registration!.scope).pathname).toBe(BASE)
     expect(new URL(registration!.script!).pathname).toBe(`${BASE}sw.js`)
 
-    // Diagnostics reflects it.
+    // Diagnostics reflects it (collapsed by default on You).
     await page.goto('./#/you')
-    await expect(page.getByTestId('diag-sw-status')).toHaveText('registered')
+    await page.getByRole('button', { name: 'Diagnostics' }).click()
+    // A cold start precaches ~1.8 MB, so give registration longer than the 5 s default.
+    await expect(page.getByTestId('diag-sw-status')).toHaveText('registered', { timeout: 20_000 })
     await expect(page.getByTestId('diag-display-mode')).toHaveText('browser')
   })
 
@@ -298,13 +307,14 @@ test.describe('Mirror shell', () => {
     for (const name of ['Log', 'Calendar', 'You', 'Home']) await nav.getByRole('link', { name }).click()
     await page.getByRole('button', { name: 'Add entry' }).click()
     await page.getByRole('dialog').getByRole('button', { name: /^Weigh in/ }).click()
-    await expect(page.getByText('Weigh in arrives in M2')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Weight' })).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     expect(await page.evaluate(() => (window as unknown as { __cspViolations: string[] }).__cspViolations)).toEqual([])
   })
 
   test('Diagnostics camera test reports the picked file without uploading it', async ({ page }) => {
     await page.goto('./#/you')
+    await page.getByRole('button', { name: 'Diagnostics' }).click()
     const input = page.getByTestId('camera-input')
     await expect(input).toHaveAttribute('capture', 'environment')
     await expect(input).toHaveAttribute('accept', 'image/*')

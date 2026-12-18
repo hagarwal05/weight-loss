@@ -148,6 +148,18 @@ describe('tampering', () => {
   })
 })
 
+describe('a store emptied behind the vault', () => {
+  it('a key saved after the table was cleared elsewhere is still readable from a cold start', async () => {
+    const store = cloningStore()
+    const warm = createKeyVault(store, crypto)
+    await warm.setKey('gemini', GEMINI_KEY) // the wrapping key is now memoised in `warm`
+    await store.clear() // wipeAllData() does this to the real table, without telling the vault
+    await warm.setKey('gemini', GEMINI_KEY)
+    // A relaunch: a new vault over the same store must decrypt what `warm` just wrote.
+    expect(await createKeyVault(store, crypto).getKey('gemini')).toBe(GEMINI_KEY)
+  })
+})
+
 describe('wipe', () => {
   it('removes every key and the wrapping key; the vault is reusable afterwards', async () => {
     const store = cloningStore()

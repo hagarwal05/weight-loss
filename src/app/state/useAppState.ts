@@ -25,6 +25,7 @@ import {
   weeksUntil,
 } from '@/domain'
 import { useNow } from '@/lib/useNow'
+import { safeTarget } from './safeTarget'
 
 export interface AppState {
   /** False until the first live query resolves (avoid flashing onboarding). */
@@ -43,7 +44,14 @@ export interface AppState {
   params: AvatarParams
   /** null when there is no profile/trend or the adult gate is closed. */
   tdee: TdeeEstimate | null
+  /** The D2-safe daily budget: null for a refused goal, never a deficit while the trend is low. */
   target: DailyTarget | null
+  /**
+   * The goal the app is willing to chase: null when it is refused (implied BMI < 18.5) or a loss goal
+   * the low-range trend has already passed. Screens that draw a goal line or date read this, not `goal`.
+   */
+  usableGoal: Goal | null
+  /** projectGoal for `usableGoal`, with the low range's "heading away" and "too slow" nags left out (same as Home's quiet rule). */
   projection: GoalProjection | null
   /** BMI categories and calorie targets are only shown to confirmed adults (REPORT §9.2). */
   adult: boolean
@@ -89,7 +97,7 @@ export function useAppState(): AppState {
           pal: profile.pal,
         })
       : null
-    const target = tdee && goal && trendKg !== null
+    const rawTarget = tdee && goal && trendKg !== null
       ? dailyTarget({
           trendKg,
           goalKg: goal.targetKg,
@@ -99,7 +107,13 @@ export function useAppState(): AppState {
           sex: profile?.sex ?? null,
         })
       : null
-    const projection = goal ? projectGoal(series, goal.targetKg, today) : null
+    // A loss goal while the trend is already low is "paused" on Home's goal card; the budget must not chase it either.
+    const goalPaused = params.underweight && goal !== null && goal.targetKg < goal.startKg
+    const target = safeTarget({ target: rawTarget, tdee, goalUsable: goal !== null && !params.goalRefused, underweight: params.underweight, goalPaused })
+    const usableGoal = goal !== null && !params.goalRefused && !goalPaused ? goal : null
+    const rawProjection = usableGoal ? projectGoal(series, usableGoal.targetKg, today) : null
+    // In the low range only a real date or "reached" is worth saying; the rest reads as pressure.
+    const projection = rawProjection && (!params.underweight || rawProjection.status === 'ok' || rawProjection.status === 'reached') ? rawProjection : null
     return {
       ready: !profileState.loading,
       today,
@@ -116,6 +130,7 @@ export function useAppState(): AppState {
       params,
       tdee,
       target,
+      usableGoal,
       projection,
       adult,
     }

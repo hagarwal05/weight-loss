@@ -1,129 +1,215 @@
-import { Flame, Hourglass, Target } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Chip } from '@/components/Chip'
-import { MilestoneBadge } from '@/components/MilestoneBadge'
-import { AvatarPlaceholder, EmptyRing, EmptySparkline } from '@/components/placeholders'
+import { useEffect, useMemo, useState } from 'react'
+import { Pencil } from 'lucide-react'
+import { openSheet } from '@/app/sheets'
+import { useAppState } from '@/app/state/useAppState'
+import { usePrefersReducedMotion } from '@/avatar/useReducedMotion'
+import { Button } from '@/components/ui/button'
+import { useDbStatus } from '@/db'
+import { currentSegment, dayKeyToDate, diffDays, readingCount } from '@/domain'
+import { DbErrorNotice } from '@/features/diary/bits'
+import { clearAvatarReaction, useAvatarReaction } from '@/features/weight/reaction'
 import { greetingFor } from '@/lib/dates'
 import { useNow } from '@/lib/useNow'
-import { getLogAction, runLogAction } from '@/app/logActions'
+import { CaloriesCard } from './CaloriesCard'
+import { GoalCard } from './GoalCard'
+import { HeroAvatar } from './HeroAvatar'
+import { HeroBackdrop } from './HeroBackdrop'
+import { HomeChips } from './HomeChips'
+import { HomeLoadError, HomeSkeleton } from './HomeStates'
+import { QuickLog } from './QuickLog'
+import { SpeechBubble } from './SpeechBubble'
+import { SupportCard } from './SupportCard'
+import { WeightCard } from './WeightCard'
+import { useLoggedDays } from './loggedDays'
+import { heroPeriod } from './period'
+import { bubbleLine, type BubbleInput } from './speech'
+import { currentStreak, daysSinceLastLog } from './streak'
+import { weekDelta } from './trendSummary'
+import { useHomeStatus } from './useHomeStatus'
 
-const QUICK_LOG = (['weigh-in', 'photo', 'describe'] as const).map(getLogAction)
+/** How long the "Logged. Nice work showing up." line stays up after a log (the avatar's hop is shorter). */
+const LOGGED_LINE_MS = 3500
+/** A tap on the avatar answers with a short hello (also the whole response under reduced motion). */
+export const HELLO_LINE = 'Hi there!'
+const HELLO_LINE_MS = 2200
+export const LOAD_ERROR_LINE = "I can't reach your data right now."
+/** Neutral BMI for the figure until there is a trend (matches the domain's NEUTRAL_BMI). */
+const NEUTRAL_BMI = 22
+const NO_DAYS: ReadonlySet<string> = new Set()
 
 /**
- * Home (REPORT §8.3): avatar hero in the top ~55%, then Calories + Weight cards, goal bar and a
- * quick-log row that duplicates the FAB for thumb reach. Empty shell: no fake numbers.
+ * Home (REPORT §8.3): the avatar hero over a time-of-day backdrop, then Calories + Weight, a
+ * quick-log row and the milestone goal bar. Every number comes from useAppState so Home, Calendar and
+ * You always agree; the speech line and chips never scold (REPORT §8.8).
  */
 export function HomeScreen() {
+  const app = useAppState()
   const now = useNow()
-  const dateLabel = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+  const reducedMotion = usePrefersReducedMotion()
+  const { params, profile, avatar, goal, today } = app
+  const units = profile?.unitsPref ?? 'metric'
+
+  // Logged days over the last year (dates only): streak chip + "welcome back" after a break.
+  const loggedDays = useLoggedDays(today)
+  const streak = currentStreak(loggedDays ?? NO_DAYS, today)
+  const sinceLog = daysSinceLastLog(loggedDays ?? NO_DAYS, today)
+  const { status, retry } = useHomeStatus(app, loggedDays !== null)
+  const loaded = status !== 'loading'
+  const failed = status === 'error'
+  // The shared notice already carries a retry for a classified storage failure; don't offer two.
+  const dbBanner = useDbStatus().status === 'error'
+  // Motion starts a beat after the first real values land, so the figure never "grows" into place.
+  const [motionOn, setMotionOn] = useState(false)
+  useEffect(() => {
+    if (!loaded) return
+    const timer = setTimeout(() => setMotionOn(true), 300)
+    return () => clearTimeout(timer)
+  }, [loaded])
+
+  // Reactions: a log elsewhere (store, which also swaps the speech line) or a tap here (hearts + hello).
+  const logReaction = useAvatarReaction()
+  const [tapReaction, setTapReaction] = useState<'happy' | null>(null)
+  const reaction = logReaction ?? tapReaction
+  const [burst, setBurst] = useState(0)
+  const [seenReaction, setSeenReaction] = useState(reaction)
+  if (reaction !== seenReaction) {
+    setSeenReaction(reaction)
+    if (reaction) setBurst((count) => count + 1)
+  }
+  const [showLogged, setShowLogged] = useState(false)
+  const [seenLog, setSeenLog] = useState(logReaction)
+  if (logReaction !== seenLog) {
+    setSeenLog(logReaction)
+    if (logReaction) setShowLogged(true)
+  }
+  useEffect(() => {
+    if (!showLogged) return
+    const timer = setTimeout(() => setShowLogged(false), LOGGED_LINE_MS)
+    return () => clearTimeout(timer)
+  }, [showLogged])
+  // A log from the quick-log row happens a scroll away from the hero (and under the toast): bring
+  // the avatar back so the reaction D2 promises is actually seen.
+  useEffect(() => {
+    if (logReaction) window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
+  }, [logReaction, reducedMotion])
+  const [hello, setHello] = useState(false)
+  useEffect(() => {
+    if (!hello) return
+    const timer = setTimeout(() => setHello(false), HELLO_LINE_MS)
+    return () => clearTimeout(timer)
+  }, [hello])
+  const onReactionDone = () => {
+    setTapReaction(null)
+    clearAvatarReaction()
+  }
+
+  // The week's change is the domain's own rate, and toward/away comes from the avatar's mood, so the
+  // card, the bubble and the face can never tell different stories.
+  const week = weekDelta(app.series)
+  const goalUsable = goal !== null && !params.goalRefused
+  const rateToward = params.mood?.rateTowardKgPerWeek ?? null
+  const segmentReadings = useMemo(() => readingCount(currentSegment(app.series)), [app.series])
+  const daysSinceWeighIn = app.latestWeight ? Math.max(0, diffDays(app.latestWeight.date, today)) : null
+  const bubble: BubbleInput = {
+    justLogged: showLogged,
+    underweight: params.underweight,
+    hasWeights: app.weights.length > 0,
+    calibrating: params.calibrating,
+    readings: segmentReadings,
+    loggedToday: app.loggedToday,
+    daysSinceLog: sinceLog,
+    daysSinceWeighIn,
+    nearGoal: params.mood?.nearGoal ?? false,
+    weekDeltaKg: week?.deltaKg ?? null,
+    towardGoal: goalUsable && rateToward !== null ? rateToward > 0 : null,
+    units,
+  }
+  // A hello never talks over the "Logged" line, and a failed load says so instead of guessing.
+  const line = failed ? LOAD_ERROR_LINE : hello && !showLogged ? HELLO_LINE : bubbleLine(bubble)
+
+  const period = heroPeriod(now.getHours())
+  const name = profile?.displayName?.trim()
+  const greeting = name ? `${greetingFor(now)}, ${name}` : greetingFor(now)
+  // The diary day, not the wall clock: between midnight and the day cutoff every number on screen still belongs to yesterday.
+  const dateLabel = dayKeyToDate(app.today).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+  const target = app.target
 
   return (
     <div className="flex flex-col">
-      <section
+      <HeroBackdrop
+        background={avatar.look.background}
+        period={period}
         aria-labelledby="home-greeting"
-        // The gradient starts from the page background so the top edge matches theme-color (the
-        // iOS status-bar strip) on every tab, then warms into the hero colours.
-        className="relative flex min-h-[55dvh] flex-col overflow-hidden rounded-b-[2rem] bg-[linear-gradient(to_bottom,var(--background),var(--hero-from)_22%,var(--hero-via)_58%,var(--hero-to))] px-4 pt-[calc(var(--safe-top)+1rem)] pb-5"
+        aria-busy={!loaded}
+        role="region"
+        className="rounded-b-[2rem] px-4 pt-[calc(var(--safe-top)+0.5rem)] pb-0"
       >
-        {/* Date as an eyebrow above the greeting: long dates never squeeze or orphan beside it. */}
-        <p className="text-sm font-medium text-muted-foreground">{dateLabel}</p>
-        <h1 id="home-greeting" className="font-display text-[1.75rem] leading-tight font-extrabold tracking-tight">
-          {greetingFor(now)}
-        </h1>
-
-        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Status">
-          <li>
-            <Chip icon={Hourglass}>
-              Calibrating <span className="metric">0/7</span>
-              <span className="sr-only">weigh-ins</span>
-            </Chip>
-          </li>
-          <li>
-            <Chip icon={Flame}>No streak yet</Chip>
-          </li>
-        </ul>
-
-        <div className="relative mt-auto flex flex-col items-center pt-4">
-          <p className="relative mb-3 max-w-[17rem] rounded-3xl border border-foreground/10 bg-card px-4 py-2.5 text-center font-display text-[1.0625rem] leading-snug font-bold shadow-sm after:absolute after:top-full after:left-1/2 after:-ml-2 after:border-8 after:border-transparent after:border-t-card dark:shadow-none">
-            Welcome! Log anything to wake me up.
-          </p>
-          <AvatarPlaceholder />
-          <MilestoneBadge milestone="M3" className="mt-2 bg-card/70" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-muted-foreground">{dateLabel}</p>
+            <h1 id="home-greeting" className="font-display text-[1.75rem] leading-tight font-extrabold tracking-tight text-balance">
+              {greeting}
+            </h1>
+          </div>
+          <Button variant="outline" size="icon" aria-label="Edit avatar" onClick={() => openSheet({ kind: 'avatar-editor' })} className="shrink-0 bg-card/75 backdrop-blur-sm">
+            <Pencil aria-hidden="true" className="size-[18px]" />
+          </Button>
         </div>
-      </section>
+
+        <div className="mt-2.5">
+          {loaded && !failed ? (
+            <HomeChips adult={app.adult} band={params.band} calibrating={params.calibrating} readings={segmentReadings} streak={streak} />
+          ) : (
+            // Same height as one chip row, so the hero doesn't jump; nothing of the new-user state is rendered.
+            <div aria-hidden="true" className="min-h-9" />
+          )}
+        </div>
+
+        <div className="mt-2.5 flex flex-col">
+          {/* Mounted only once the data agrees, so assistive tech never queues the new-user line for someone with data. */}
+          <SpeechBubble text={line} pending={!loaded} />
+          <div inert={!loaded} className={loaded ? 'opacity-100 transition-opacity duration-300 motion-reduce:transition-none' : 'opacity-0'}>
+            <HeroAvatar
+              bmi={failed ? NEUTRAL_BMI : (params.bmi ?? NEUTRAL_BMI)}
+              m={failed ? 0 : params.m}
+              look={avatar.look}
+              settings={avatar.settings}
+              animate={motionOn}
+              reaction={reaction}
+              onReactionDone={onReactionDone}
+              burst={burst}
+              onTap={() => {
+                setTapReaction('happy')
+                setHello(true)
+              }}
+              onLongPress={() => openSheet({ kind: 'avatar-editor' })}
+              className="mx-auto"
+            />
+          </div>
+        </div>
+      </HeroBackdrop>
 
       <div className="flex flex-col gap-3 px-4 pt-4">
-        <div className="grid grid-cols-2 gap-3">
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Calories</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col items-center gap-2">
-              <div className="relative">
-                <EmptyRing size={88} stroke={9} label="Calories ring: nothing logged yet" />
-                <span aria-hidden="true" className="metric absolute inset-0 flex items-center justify-center font-display text-xl font-extrabold text-muted-foreground">
-                  –
-                </span>
-              </div>
-              <p className="text-center text-sm text-muted-foreground">Daily budget comes with your goal.</p>
-            </CardContent>
-          </Card>
+        <DbErrorNotice />
+        {!loaded ? (
+          <HomeSkeleton />
+        ) : failed ? (
+          dbBanner ? null : <HomeLoadError onRetry={retry} />
+        ) : (
+          <>
+            {params.underweight ? <SupportCard /> : null}
 
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Weight</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-1 flex-col gap-2">
-              {/* No unit until M2: weights are stored in kg and shown in the profile's unitsPref. */}
-              <p className="metric font-display text-[1.75rem] leading-none font-extrabold text-muted-foreground">
-                <span aria-hidden="true">–</span>
-                <span className="sr-only">No weigh-ins yet</span>
-              </p>
-              <EmptySparkline className="mt-auto" />
-              <p className="text-sm text-muted-foreground">Your 14-day trend shows here.</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card size="sm">
-          <CardContent className="flex flex-col gap-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="flex items-center gap-2 font-display text-lg font-bold">
-                <Target aria-hidden="true" className="size-5 text-brand-ink" />
-                Goal
-              </p>
-              <MilestoneBadge milestone="M2" />
+            {/* Auto-fit on rem: two across at normal text, one per row once large text would clip a card. */}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.75rem),1fr))] gap-3">
+              <CaloriesCard todayKcal={app.todayKcal} target={target} hasMeals={app.todayMeals.length > 0} hasGoal={goalUsable} />
+              <WeightCard series={app.series} trendKg={app.trendKg} units={units} today={today} />
             </div>
-            <div aria-hidden="true" className="grid h-2.5 grid-cols-5 gap-1">
-              {Array.from({ length: 5 }, (_, index) => (
-                <span key={index} className="rounded-full bg-muted" />
-              ))}
-            </div>
-            <p className="text-sm text-muted-foreground">Set a goal to see milestones and “at this pace” dates.</p>
-          </CardContent>
-        </Card>
 
-        <section aria-labelledby="quick-log-title">
-          <h2 id="quick-log-title" className="sr-only">
-            Quick log
-          </h2>
-          <div className="grid grid-cols-3 gap-2">
-            {QUICK_LOG.map((action) => {
-              const Icon = action.icon
-              return (
-                <button
-                  key={action.id}
-                  type="button"
-                  onClick={() => runLogAction(action)}
-                  className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border bg-card px-2 py-2 text-sm font-semibold outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/60 active:scale-[0.98] active:bg-muted"
-                >
-                  <Icon aria-hidden="true" className="size-5 text-brand-ink" strokeWidth={2.2} />
-                  {action.label}
-                </button>
-              )
-            })}
-          </div>
-        </section>
+            <QuickLog date={today} />
+
+            <GoalCard goal={goal} trendKg={app.trendKg} units={units} projection={app.projection} today={today} refused={params.goalRefused} quiet={params.underweight} />
+          </>
+        )}
       </div>
     </div>
   )

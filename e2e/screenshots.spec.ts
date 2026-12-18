@@ -27,6 +27,14 @@ const TABS = [
   { slug: 'you', hash: '#/you', ready: (page: Page) => page.getByRole('heading', { level: 1, name: 'You' }) },
 ] as const
 
+/** Diagnostics is collapsed on You: expand it and scroll it to the top for its own shot. */
+async function openDiagnostics(page: Page) {
+  const toggle = page.getByRole('button', { name: 'Diagnostics' })
+  await toggle.click()
+  await page.getByRole('heading', { name: 'Diagnostics' }).evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await page.evaluate(() => window.scrollBy(0, -80))
+}
+
 async function settle(page: Page) {
   await page.addStyleTag({ content: SAFE_AREA_CSS })
   await page.evaluate(() => document.fonts.ready)
@@ -50,8 +58,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.screenshot({ path: resolve(OUT_DIR, `${tab.slug}-${scheme}.png`) })
         if (tab.slug === 'you') {
           // Scrolled viewport shots of the Diagnostics card (fullPage would draw the fixed tab bar mid-page).
-          await page.getByRole('heading', { name: 'Diagnostics' }).evaluate((el) => el.scrollIntoView({ block: 'start' }))
-          await page.evaluate(() => window.scrollBy(0, -80))
+          await openDiagnostics(page)
           await page.waitForTimeout(150)
           await page.screenshot({ path: resolve(OUT_DIR, `you-diagnostics-${scheme}.png`) })
           await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
@@ -76,8 +83,10 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
       await settle(page)
       await page.getByRole('button', { name: 'Add entry' }).click()
-      await page.getByRole('dialog').getByRole('button', { name: /^Photo/ }).click()
-      await expect(page.getByText('Photo arrives in M5')).toBeVisible()
+      await page.getByRole('dialog').getByRole('button', { name: /^Weigh in/ }).click()
+      await page.getByRole('textbox', { name: 'Weight' }).fill('80')
+      await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+      await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Weighed in' })).toBeVisible()
       await page.getByRole('button', { name: 'Add entry' }).click()
       await expect(page.getByRole('dialog')).toBeVisible()
       await page.waitForTimeout(700)
@@ -93,8 +102,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await settle(page)
         await page.screenshot({ path: resolve(OUT_DIR, `${tab.slug}-${scheme}-200.png`) })
         if (tab.slug === 'you') {
-          await page.getByRole('heading', { name: 'Diagnostics' }).evaluate((el) => el.scrollIntoView({ block: 'start' }))
-          await page.evaluate(() => window.scrollBy(0, -80))
+          await openDiagnostics(page)
           await page.waitForTimeout(150)
           await page.screenshot({ path: resolve(OUT_DIR, `you-diagnostics-${scheme}-200.png`) })
         }

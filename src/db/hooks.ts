@@ -110,6 +110,11 @@ export function useAvatarConfig(userId: UserId = LOCAL_USER): AvatarConfig {
 /**
  * A stored setting with a fallback, plus a setter: `const [done, setDone] = useSetting('onboardingDone', false)`.
  * With a Zod schema the stored value is parsed; an invalid or missing one yields `fallback`.
+ *
+ * Pitfall: without a schema the stored value must have the same JS type as the fallback, or the
+ * fallback wins (a guard against a corrupt backup handing a string to code expecting a number). A
+ * `null` fallback therefore only ever matches a stored `null`: for a nullable number or string, pass a
+ * schema (`z.number().nullable().catch(null)`), as BackupCard does for lastBackupAt.
  */
 export function useSetting<T>(key: string, fallback: T, userId?: UserId): [T, (value: T) => Promise<void>]
 export function useSetting<S extends z.ZodType>(key: string, schema: S, fallback: z.output<S>, userId?: UserId): [z.output<S>, (value: z.output<S>) => Promise<void>]
