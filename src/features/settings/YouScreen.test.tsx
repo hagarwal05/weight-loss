@@ -454,8 +454,18 @@ describe('You tab', () => {
       const u = await openYou()
       await waitFor(() => expect(exports).toBeGreaterThan(0)) // built on arrival, nobody has tapped
       expect(share).not.toHaveBeenCalled()
-      await new Promise((resolve) => setTimeout(resolve, 100)) // let the build finish and settle
-      const builtBeforeTap = exports
+      // Wait until the count stops moving (a slow machine can still be settling after the seed writes),
+      // rather than a fixed sleep: the assertion is about the tap, not about how fast the build is.
+      let builtBeforeTap = -1
+      await waitFor(
+        async () => {
+          const seen = exports
+          await new Promise((resolve) => setTimeout(resolve, 600))
+          expect(exports).toBe(seen)
+          builtBeforeTap = seen
+        },
+        { timeout: 8000 },
+      )
       await u.click(screen.getByRole('button', { name: 'Back up to Files' }))
       await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
       expect(exports).toBe(builtBeforeTap) // the tap reused the ready file instead of exporting again
