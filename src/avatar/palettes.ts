@@ -6,7 +6,7 @@
  * Ids are what the db stores (AvatarLook is all strings), so NEVER rename an id; add new ones.
  * Defaults must match DEFAULT_AVATAR_LOOK in ./config.ts (palettes.test.ts enforces it).
  */
-import { BODY_BASES, type AvatarLook, type BodyBase } from './config'
+import { BODY_BASES, CHEST_SHAPES, clampBuild, clampProportion, type AvatarLook, type BodyBase, type ChestShape } from './config'
 import type { Accessory, ColorPair, FacialHair, Hat, HairStyle } from './head/BeanHead'
 
 export interface ColorOption extends ColorPair {
@@ -153,6 +153,13 @@ export interface ResolvedLook {
   clothing: ColorOption
   background: BackgroundOption
   bodyBase: BodyBase
+  /** Proportions in [-1, 1] (clamped). */
+  height: number
+  shoulders: number
+  hips: number
+  /** BMI-equivalent shape nudge in [-5, 5] (clamped; the safety rules live in render.ts). */
+  build: number
+  chest: ChestShape
 }
 
 export function resolveLook(look: Partial<AvatarLook> | null | undefined): ResolvedLook {
@@ -166,6 +173,11 @@ export function resolveLook(look: Partial<AvatarLook> | null | undefined): Resol
     clothing: clothingById(look?.clothingColor),
     background: backgroundById(look?.background),
     bodyBase: BODY_BASES.find((b) => b === look?.bodyBase) ?? 'belly-forward',
+    height: clampProportion(look?.height),
+    shoulders: clampProportion(look?.shoulders),
+    hips: clampProportion(look?.hips),
+    build: clampBuild(look?.build),
+    chest: CHEST_SHAPES.find((c) => c === look?.chest) ?? 'flat',
   }
 }
 
@@ -181,5 +193,10 @@ export function sanitizeLook(look: AvatarLook): AvatarLook {
     hat: hatById(look.hat).id,
     clothingColor: clothingById(look.clothingColor).id,
     background: backgroundById(look.background).id,
+    height: clampProportion(look.height),
+    shoulders: clampProportion(look.shoulders),
+    hips: clampProportion(look.hips),
+    build: clampBuild(look.build),
+    chest: CHEST_SHAPES.find((c) => c === look.chest) ?? 'flat',
   }
 }

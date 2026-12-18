@@ -6,12 +6,15 @@
 import { createStore, useStore } from '@/lib/createStore'
 import type { DayKey, MealSlot } from '@/db/types'
 
+/** Which tab the avatar editor opens on (default 'look'). */
+export type AvatarEditorTab = 'look' | 'body'
+
 export type SheetRequest =
   | { kind: 'weigh-in'; date?: DayKey }
   | { kind: 'photo'; date?: DayKey; slot?: MealSlot }
   | { kind: 'describe'; date?: DayKey; slot?: MealSlot }
   | { kind: 'search'; date?: DayKey; slot?: MealSlot }
-  | { kind: 'avatar-editor' }
+  | { kind: 'avatar-editor'; tab?: AvatarEditorTab }
   | { kind: 'day'; date: DayKey }
 
 export type SheetKind = SheetRequest['kind']

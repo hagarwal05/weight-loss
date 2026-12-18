@@ -2,12 +2,17 @@
  * The True Proportions body (everything below the head) as two memoised layers: LowerBody (shoes,
  * jeans) and Torso (neck, arms, hands, tee). Props are primitives and the pose (shoulder drop,
  * breathing, hop) lives on wrapper <g>s in Figure, so React skips both layers on every frame where
- * only the mood, a blink or a reaction changes; only a BMI morph re-evaluates the 21 paths.
+ * only the mood, a blink or a reaction changes; only a BMI morph or a proportion change
+ * re-evaluates the 21 paths. Every path and decoration goes through the proportions warp
+ * (./proportions), which is the identity (same strings, byte for byte) at the default proportions.
  *
  * Skin FILLS go through the health filter; every skin OUTLINE is drawn outside it, so the body
  * line stays exactly OUTLINE_COLOR like the head's. Clothing is never filtered.
  */
 import { memo, type CSSProperties, type ReactElement } from 'react'
+import type { ChestShape } from '../config'
+import { piecewiseNumber } from '../lib/path'
+import { armWarp, IDENTITY_WARP, rectPath, warpFor, warpPath, type Warp } from './proportions'
 import { markAt, regionPath, type BodyPlan } from './templates'
 import type { RegionName } from './template'
 
@@ -29,10 +34,18 @@ const n2 = (v: number): number => Math.round(v * 100) / 100
 
 interface Shared {
   plan: BodyPlan
-  /** BMI the SHAPE is drawn at (after the bodyChanges setting). */
+  /** BMI the SHAPE is drawn at (after the bodyChanges setting and the build nudge). */
   bmi: number
   idPrefix: string
+  /** Proportions in [-1, 1] (primitives, so memo can compare them). */
+  height: number
+  shoulders: number
+  hips: number
 }
+
+/** A flat band: a plain <rect> at the default proportions (markup unchanged), a warped path otherwise. */
+const band = (warp: Warp, x: number, y: number, w: number, h: number, fill: string): ReactElement =>
+  warp === IDENTITY_WARP ? <rect x={x} y={y} width={w} height={h} fill={fill} /> : <path d={warpPath(rectPath(x, y, w, h), warp)} fill={fill} />
 
 const outline = { stroke: OUTLINE_COLOR, strokeWidth: OUTLINE_WIDTH, strokeLinejoin: 'round' as const }
 
@@ -40,9 +53,10 @@ const outline = { stroke: OUTLINE_COLOR, strokeWidth: OUTLINE_WIDTH, strokeLinej
 // Shoes + jeans
 // ---------------------------------------------------------------------------------------------
 
-function LowerBodyImpl({ plan, bmi, idPrefix }: Shared): ReactElement {
+function LowerBodyImpl({ plan, bmi, idPrefix, height, shoulders, hips }: Shared): ReactElement {
   const id = (s: string) => `${idPrefix}${s}`
-  const d = (name: RegionName) => regionPath(plan, name, bmi)
+  const warp = warpFor(height, shoulders, hips)
+  const d = (name: RegionName) => warpPath(regionPath(plan, name, bmi), warp)
   const mark = (key: Parameters<typeof markAt>[1]) => markAt(plan, key, bmi)
   const ol = outline
 
@@ -73,7 +87,10 @@ function LowerBodyImpl({ plan, bmi, idPrefix }: Shared): ReactElement {
     const cx = side < 0 ? kneeX : 1000 - kneeX
     return (
       <path
-        d={`M${n2(cx - kneeHalf)},${n2(kneeY + 6)} C${n2(cx - kneeHalf * 0.4)},${n2(kneeY - 10)} ${n2(cx + kneeHalf * 0.4)},${n2(kneeY - 10)} ${n2(cx + kneeHalf)},${n2(kneeY + 6)}`}
+        d={warpPath(
+          `M${n2(cx - kneeHalf)},${n2(kneeY + 6)} C${n2(cx - kneeHalf * 0.4)},${n2(kneeY - 10)} ${n2(cx + kneeHalf * 0.4)},${n2(kneeY - 10)} ${n2(cx + kneeHalf)},${n2(kneeY + 6)}`,
+          warp,
+        )}
         fill="none"
         stroke={OUTLINE_COLOR}
         strokeWidth={6}
@@ -90,8 +107,8 @@ function LowerBodyImpl({ plan, bmi, idPrefix }: Shared): ReactElement {
     const w = n2(shoeW * 3.6)
     return (
       <g clipPath={`url(#${side < 0 ? cp.shoeL : cp.shoeR})`}>
-        <rect x={x} y={2662} width={w} height={40} fill={SNEAKER_SHADOW} />
-        <rect x={x} y={2650} width={w} height={13} fill={CORAL} />
+        {band(warp, x, 2662, w, 40, SNEAKER_SHADOW)}
+        {band(warp, x, 2650, w, 13, CORAL)}
       </g>
     )
   }
@@ -101,7 +118,10 @@ function LowerBodyImpl({ plan, bmi, idPrefix }: Shared): ReactElement {
     const X = (x: number) => n2(side < 0 ? x : 1000 - x)
     return (
       <path
-        d={`M${X(pocketX0)},${n2(pocketY0 - 30)} C${X(pocketX0 - 6)},${n2(pocketY1 - 10)} ${X(pocketX1 + 30)},${n2(pocketY1)} ${X(pocketX1 - 10)},${n2(pocketY1 + 4)}`}
+        d={warpPath(
+          `M${X(pocketX0)},${n2(pocketY0 - 30)} C${X(pocketX0 - 6)},${n2(pocketY1 - 10)} ${X(pocketX1 + 30)},${n2(pocketY1)} ${X(pocketX1 - 10)},${n2(pocketY1 + 4)}`,
+          warp,
+        )}
         fill="none"
         stroke={OUTLINE_COLOR}
         strokeWidth={6}
@@ -178,26 +198,68 @@ export interface TorsoProps extends Shared {
   teeShadow: string
   /** Id of the skin health filter, or undefined when it would be the identity (skipped: cheaper). */
   skinFilterId: string | undefined
+  chest: ChestShape
 }
 
-function TorsoImpl({ plan, bmi, idPrefix, skinBase, skinShadow, teeBase, teeShadow, skinFilterId }: TorsoProps): ReactElement {
+/**
+ * Bust contour landmarks at BMI 17 | 25 | 40 (the tee's chest is 164 | 198 | ~245 units either side of the
+ * centre line): the arc centre's distance from the midline, its half-width, and its height.
+ */
+const BUST_DX: readonly number[] = [66, 80, 98]
+const BUST_HALF: readonly number[] = [30, 36, 46]
+const BUST_Y: readonly number[] = [1132, 1140, 1154]
+const BUST_BMIS = [17, 25, 40] as const
+const bustAt = (table: readonly number[], bmi: number): number =>
+  piecewiseNumber(BUST_BMIS.map((b, i) => ({ bmi: b, v: table[i] ?? 0 })), bmi)
+
+/**
+ * Two soft U-shaped contours in the tee's shadow tone (the lower edge of each breast, front view), plus
+ * a faint crescent under each. Drawn inside the tee clip so they can never leave the silhouette.
+ */
+function bustPaths(bmi: number): { arcs: string; crescents: string } {
+  const dx = bustAt(BUST_DX, bmi)
+  const hw = bustAt(BUST_HALF, bmi)
+  const y = bustAt(BUST_Y, bmi)
+  const arc = (side: -1 | 1) => {
+    const cx = 500 + side * dx
+    // The outer end sits a little higher than the inner end: the contour wraps toward the arm.
+    const inner = cx - side * hw
+    const outer = cx + side * hw
+    return `M${n2(inner)},${n2(y - 6)} C${n2(cx - side * hw * 0.5)},${n2(y + 20)} ${n2(cx + side * hw * 0.5)},${n2(y + 22)} ${n2(outer)},${n2(y - 14)}`
+  }
+  const crescent = (side: -1 | 1) => {
+    const cx = 500 + side * dx
+    const inner = cx - side * hw
+    const outer = cx + side * hw
+    return `M${n2(inner)},${n2(y - 6)} C${n2(cx - side * hw * 0.5)},${n2(y + 20)} ${n2(cx + side * hw * 0.5)},${n2(y + 22)} ${n2(outer)},${n2(y - 14)} C${n2(cx + side * hw * 0.4)},${n2(y + 38)} ${n2(cx - side * hw * 0.5)},${n2(y + 36)} ${n2(inner)},${n2(y - 6)} Z`
+  }
+  return { arcs: `${arc(-1)} ${arc(1)}`, crescents: `${crescent(-1)} ${crescent(1)}` }
+}
+
+function TorsoImpl({ plan, bmi, idPrefix, skinBase, skinShadow, teeBase, teeShadow, skinFilterId, height, shoulders, hips, chest }: TorsoProps): ReactElement {
   const id = (s: string) => `${idPrefix}${s}`
-  const d = (name: RegionName) => regionPath(plan, name, bmi)
+  const warp = warpFor(height, shoulders, hips)
+  const d = (name: RegionName) => warpPath(regionPath(plan, name, bmi), warp)
+  // The arm group (sleeves, arms, hands, their shade bands) rides the body's outer edge rigidly, so a
+  // Hips or Shoulders change never makes a hand or an upper arm thicker or thinner.
+  const arms = armWarp(regionPath(plan, 'tee', bmi), regionPath(plan, 'legL', bmi), height, shoulders, hips)
+  const da = (name: RegionName) => warpPath(regionPath(plan, name, bmi), arms)
+  const bust = chest === 'bust' ? bustPaths(bmi) : null
   const ol = outline
   const skinFilter = skinFilterId ? `url(#${skinFilterId})` : undefined
   const p = {
     tee: d('tee'),
     teeShade: d('teeShade'),
     collar: d('collar'),
-    sleeveL: d('sleeveL'),
-    sleeveR: d('sleeveR'),
+    sleeveL: da('sleeveL'),
+    sleeveR: da('sleeveR'),
     neck: d('neck'),
-    armL: d('armL'),
-    armR: d('armR'),
-    handL: d('handL'),
-    handR: d('handR'),
-    armShadeL: d('armShadeL'),
-    armShadeR: d('armShadeR'),
+    armL: da('armL'),
+    armR: da('armR'),
+    handL: da('handL'),
+    handR: da('handR'),
+    armShadeL: da('armShadeL'),
+    armShadeR: da('armShadeR'),
   }
   const cp = { tee: id('cp-tee'), armL: id('cp-armL'), armR: id('cp-armR'), handL: id('cp-handL'), handR: id('cp-handR') }
   const union = { ...ol, strokeWidth: OUTLINE_WIDTH * 2 }
@@ -259,6 +321,12 @@ function TorsoImpl({ plan, bmi, idPrefix, skinBase, skinShadow, teeBase, teeShad
       <path d={p.tee} fill={teeBase} />
       <g clipPath={`url(#${cp.tee})`}>
         <path d={p.teeShade} fill={teeShadow} />
+        {bust ? (
+          <g data-part="bust">
+            <path d={warpPath(bust.crescents, warp)} fill={teeShadow} opacity={0.3} />
+            <path d={warpPath(bust.arcs, warp)} fill="none" stroke={teeShadow} strokeWidth={9} strokeLinecap="round" />
+          </g>
+        ) : null}
       </g>
       <path d={p.tee} fill="none" {...ol} />
       <path d={p.collar} fill={teeShadow} {...ol} />

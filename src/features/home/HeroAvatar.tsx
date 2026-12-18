@@ -9,6 +9,8 @@ export interface HeroAvatarProps {
   m: number
   look: AvatarLook
   settings: AvatarSettings
+  /** params.underweight: the same flag that shows the low-range prompt; body tweaks are not drawn while it is set. */
+  lowRange?: boolean
   /** Motion on/off (off = static pose and instant changes). */
   animate: boolean
   reaction: AvatarReaction | null
@@ -33,7 +35,7 @@ export const HERO_AVATAR_HEIGHT_LARGE_TEXT = 'clamp(140px, 17dvh, 168px)'
  * greeting is the non-gesture route. The spoken label carries the avatar's description, since a
  * button's children are presentational.
  */
-export function HeroAvatar({ bmi, m, look, settings, animate, reaction, onReactionDone, burst, onTap, onLongPress, className }: HeroAvatarProps) {
+export function HeroAvatar({ bmi, m, look, settings, lowRange, animate, reaction, onReactionDone, burst, onTap, onLongPress, className }: HeroAvatarProps) {
   const handlers = useLongPress({ onTap, onLongPress })
   const height = useLargeText() ? HERO_AVATAR_HEIGHT_LARGE_TEXT : HERO_AVATAR_HEIGHT
   // The page behind paints the chosen backdrop; the figure must not draw its own box on top of it.
@@ -57,6 +59,7 @@ export function HeroAvatar({ bmi, m, look, settings, animate, reaction, onReacti
           m={m}
           look={hostBackdrop}
           settings={settings}
+          lowRange={lowRange}
           height={height}
           animate={animate}
           reaction={reaction}

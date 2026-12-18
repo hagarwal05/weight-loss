@@ -86,8 +86,8 @@ describe('palette contents (REPORT 4.3)', () => {
 })
 
 describe('defaults match config.ts', () => {
-  it('DEFAULT_IDS equals DEFAULT_AVATAR_LOOK (apart from bodyBase)', () => {
-    const { bodyBase: _b, ...rest } = DEFAULT_AVATAR_LOOK
+  it('DEFAULT_IDS equals DEFAULT_AVATAR_LOOK (apart from the body fields, which are not palette ids)', () => {
+    const { bodyBase: _b, height: _h, shoulders: _s, hips: _p, build: _u, chest: _c, ...rest } = DEFAULT_AVATAR_LOOK
     expect(rest).toEqual(DEFAULT_IDS)
   })
 
@@ -139,7 +139,7 @@ describe('unknown ids fall back to the default and never throw', () => {
   })
 
   it('sanitizeLook rewrites every unknown id to a known one and keeps valid ones and bodyBase', () => {
-    const out = sanitizeLook({ skinTone: 'zzz', hairStyle: 'zzz', hairColor: 'zzz', facialHair: 'zzz', accessory: 'zzz', hat: 'zzz', clothingColor: 'zzz', bodyBase: 'hip-forward', background: 'zzz' })
+    const out = sanitizeLook({ ...DEFAULT_AVATAR_LOOK, skinTone: 'zzz', hairStyle: 'zzz', hairColor: 'zzz', facialHair: 'zzz', accessory: 'zzz', hat: 'zzz', clothingColor: 'zzz', bodyBase: 'hip-forward', background: 'zzz' })
     expect(out).toEqual({ ...DEFAULT_AVATAR_LOOK, bodyBase: 'hip-forward' })
     expect(sanitizeLook({ ...DEFAULT_AVATAR_LOOK, skinTone: 'bronze', hat: 'beanie' })).toMatchObject({ skinTone: 'bronze', hat: 'beanie' })
   })

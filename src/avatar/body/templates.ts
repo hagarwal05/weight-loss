@@ -3,18 +3,20 @@
  * a BodyPlan says which one(s) to evaluate for a bodyBase:
  *   'belly-forward' / 'hip-forward'  the template as authored;
  *   'neutral'                        the exact midpoint of the two (weight 0.5).
- * Until hip-forward is authored, every base falls back to belly-forward, so the app can already
- * store and send any bodyBase. Adding the second template is one file + one line in BODY_TEMPLATES.
+ * If a template is ever missing from the registry, every base falls back to the one that exists, so
+ * the app can store and send any bodyBase regardless.
  */
 import type { BodyBase } from '../config'
 import { assertTracksCompatible, at, compilePath, evalPath, lerp, piecewiseNumber, type PathTrack } from '../lib/path'
 import { BELLY_FORWARD } from './bellyForward'
+import { HIP_FORWARD } from './hipForward'
 import { KEYFRAME_BMIS } from './nodes'
 import { mapRegions, REGION_NAMES, type BodyMarks, type BodyTemplate, type RegionName, type Triple } from './template'
 
-/** Authored templates by id. Add `'hip-forward': HIP_FORWARD` here once it exists. */
+/** Authored templates by id. */
 export const BODY_TEMPLATES: Partial<Record<BodyTemplate['id'], BodyTemplate>> = {
   'belly-forward': BELLY_FORWARD,
+  'hip-forward': HIP_FORWARD,
 }
 
 export interface CompiledTemplate {

@@ -18,7 +18,7 @@ function SheetBody({ request }: { request: SheetRequest }) {
     case 'search':
       return <SearchSheet date={request.date} slot={request.slot} />
     case 'avatar-editor':
-      return <AvatarEditorSheet />
+      return <AvatarEditorSheet tab={request.tab} />
     case 'day':
       return <DaySheet date={request.date} />
   }

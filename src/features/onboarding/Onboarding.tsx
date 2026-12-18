@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent } from 'react'
-import { ArrowLeft, KeyRound, Palette, Upload } from 'lucide-react'
-import { openSheet } from '@/app/sheets'
+import { ArrowLeft, KeyRound, Palette, Ruler, Upload } from 'lucide-react'
+import { openSheet, type AvatarEditorTab } from '@/app/sheets'
 import { AvatarView, DEFAULT_AVATAR_LOOK } from '@/avatar'
 import { NumberField } from '@/components/NumberField'
 import { Button } from '@/components/ui/button'
@@ -143,7 +143,8 @@ function OnboardingFlow({ initial }: FlowProps) {
     }
   }
 
-  const finish = async (openEditor: boolean) => {
+  /** Finishes setup; with `editor` it then opens the avatar editor on that tab (the editor needs the saved profile). */
+  const finish = async (editor: false | AvatarEditorTab) => {
     const checked = checkBody(body, today, { requireAdult: true })
     if (!checked.ok || currentKg === null || saving) return
     setSaving(true)
@@ -159,7 +160,7 @@ function OnboardingFlow({ initial }: FlowProps) {
         },
         { standalone },
       )
-      if (openEditor) openSheet({ kind: 'avatar-editor' })
+      if (editor) openSheet({ kind: 'avatar-editor', tab: editor })
     } catch (err) {
       setSaveError(friendlyError(err))
       setSaving(false)
@@ -249,6 +250,13 @@ function OnboardingFlow({ initial }: FlowProps) {
               <AvatarView bmi={previewBmi} m={0} look={DEFAULT_AVATAR_LOOK} height="100%" title="Your avatar, standing neutral" />
             </div>
             <p className="text-lg font-semibold">You can change the look any time.</p>
+            <div className="flex flex-col items-center gap-1">
+              <Button variant="outline" size="lg" onClick={() => finish('body')} disabled={saving} className="min-h-12">
+                <Ruler aria-hidden="true" />
+                Adjust body shape
+              </Button>
+              <p className="text-sm text-muted-foreground">Height, shoulders, hips. Finishes setup, then opens the editor.</p>
+            </div>
             <p className="text-base text-muted-foreground">{CALIBRATING_HINT(1)}</p>
             <ul className="flex w-full flex-col gap-2 text-left" aria-label="Good to know">
               <li className="flex items-start gap-3 rounded-2xl border bg-card p-3.5">
@@ -297,7 +305,7 @@ function OnboardingFlow({ initial }: FlowProps) {
                 <ArrowLeft aria-hidden="true" />
                 Back
               </Button>
-              <Button variant="ghost" size="lg" onClick={() => finish(true)} disabled={saving} className="min-h-[48px] flex-1">
+              <Button variant="ghost" size="lg" onClick={() => finish('look')} disabled={saving} className="min-h-[48px] flex-1">
                 Start and edit my look
               </Button>
             </div>

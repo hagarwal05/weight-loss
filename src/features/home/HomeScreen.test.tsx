@@ -1,11 +1,11 @@
 import 'fake-indexeddb/auto'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppRouter } from '@/app/router'
 import { closeSheet, sheetStore } from '@/app/sheets'
-import { weightRepo, type MirrorDB } from '@/db'
+import { avatarRepo, weightRepo, type MirrorDB } from '@/db'
 import { addDaysKey, toDayKey } from '@/domain'
 import { clearAvatarReaction, triggerAvatarReaction } from '@/features/weight/reaction'
 import { disposeDb, useOnboardedAppDb } from '@/test/db'
@@ -193,6 +193,28 @@ describe('Home when the trend is in the low range', () => {
     await renderHome()
     await screen.findByText('Your trend is in the low range')
     expect(screen.queryByText(/heading away/)).toBeNull()
+  })
+
+  it('draws the saved body tweaks only once the support card is gone: one flag for the prompt, the chip and the figure', async () => {
+    // Geometry only (ids differ per instance): every path of the body layers.
+    const geometry = () => [...document.querySelectorAll('.home-hero [data-part="torso"] path, .home-hero [data-part="lower-body"] path')].map((el) => el.getAttribute('d')).join('|')
+    await renderHome()
+    await screen.findByText('Your trend is in the low range')
+    const plain = geometry()
+    expect(plain.length).toBeGreaterThan(1000)
+    cleanup()
+    await avatarRepo.patch({ look: { build: 5, hips: 1, shoulders: -1 } })
+    await renderHome()
+    await screen.findByText('Your trend is in the low range')
+    expect(geometry()).toBe(plain)
+
+    cleanup()
+    await db.weights.clear()
+    await seedWeights(ramp(95, 94, 21))
+    await renderHome()
+    await screen.findByRole('heading', { name: 'Weight' })
+    expect(screen.queryByText('Your trend is in the low range')).toBeNull()
+    expect(geometry()).not.toBe(plain)
   })
 
   it('does not show the support card to a healthy BMI', async () => {

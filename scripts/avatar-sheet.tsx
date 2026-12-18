@@ -3,10 +3,12 @@
 /**
  * Renders the avatar to PNG sheets for visual review (react-dom/server -> SVG -> resvg).
  *
- *   npx tsx --tsconfig tsconfig.app.json scripts/avatar-sheet.tsx [sheet ...] [--template=belly-forward]
+ *   npx tsx --tsconfig tsconfig.app.json scripts/avatar-sheet.tsx [sheet ...] [--template=belly-forward|hip-forward|neutral|all]
  *
- * Sheets: sheet, morph, phone, looks, literal, props (default: all). Output goes to artifacts/avatar/
- * (git-ignored). resvg ignores CSS filter functions, so the figure only uses SVG filter primitives.
+ * Sheets: sheet, morph, offkey, joins, tones, templates, hips, phone, looks, literal, props, detail (default: all).
+ * sheet / morph / offkey / joins / tones are per-template: without --template they are written for all three
+ * bodies (sheet-belly-forward.png, sheet-hip-forward.png, sheet-neutral.png, ...); templates.png compares
+ * the three side by side. Output goes to artifacts/avatar/ (git-ignored). resvg ignores CSS filter functions, so the figure only uses SVG filter primitives.
  * resvg 2.6 aborts the whole process on a filtered/clipped group lying entirely outside the canvas,
  * so rasterisation runs in a child process (resvg-worker.mjs) and reports a readable error instead.
  */
@@ -209,10 +211,15 @@ function sheetMain(): string {
 }
 
 const MORPH_BMIS = [17, 20, 23, 25, 30, 35, 40]
+const OFFKEY_BMIS = [18.5, 21, 28, 33, 37, 44, 48]
 const RAMP = ['#4C7BD9', '#3FA7C4', '#43B48A', '#8DB843', '#E0A63A', '#E0703A', '#C7405A']
 
-function sheetMorph(): string {
-  const n = MORPH_BMIS.length
+const sheetMorph = (): string => morphSheet(MORPH_BMIS, 'morph', 'piecewise lerp between keyframes 17 / 25 / 40')
+/** Off-keyframe BMIs (kinks and self-intersections hide between the authored columns) and the clamped extremes. */
+const sheetOffKey = (): string => morphSheet(OFFKEY_BMIS, 'offkey', 'off-keyframe BMIs + the clamped extremes (44, 48)')
+
+function morphSheet(bmis: number[], name: string, subtitle: string): string {
+  const n = bmis.length
   const left = 48
   const gap = 16
   const cellW = 220
@@ -222,14 +229,14 @@ function sheetMorph(): string {
   const top = 150
   const cellH = figH + 70
   const plan = planFor(TEMPLATE)
-  const cells = MORPH_BMIS.map((bmi, i) => {
+  const cells = bmis.map((bmi, i) => {
     const x = left + i * (cellW + gap)
     const isKey = bmi === 17 || bmi === 25 || bmi === 40
     const fw = (figH * AVATAR_WIDTH) / AVATAR_HEIGHT
     return (
       <g key={bmi}>
         <rect x={x} y={top} width={cellW} height={cellH} rx={16} fill={CARD} stroke={isKey ? '#D9C7AE' : 'none'} strokeWidth={3} />
-        <Figure cell={{ bmi, m: 0, key: `m${bmi}` }} x={x + (cellW - fw) / 2} y={top + 8} h={figH} />
+        <Figure cell={{ bmi, m: 0, key: `${name}${bmi}` }} x={x + (cellW - fw) / 2} y={top + 8} h={figH} />
         <Label x={x + cellW / 2} y={top + figH + 36} size={20} anchor="middle" weight={700}>{`BMI ${bmi}`}</Label>
         <Label x={x + cellW / 2} y={top + figH + 58} size={14} anchor="middle" color={MUTED}>{`f ${fatness(bmi).toFixed(2)}${isKey ? ' · keyframe' : ''}`}</Label>
       </g>
@@ -240,14 +247,14 @@ function sheetMorph(): string {
     <g>
       <rect x={ox} y={top} width={overlayW} height={cellH} rx={16} fill="#FFFFFF" />
       <svg x={ox + 6} y={top + 8} width={overlayW - 12} height={figH} viewBox={AVATAR_VIEWBOX}>
-        {MORPH_BMIS.map((bmi, i) =>
-          REGION_NAMES.map((name) => (
-            <path key={`${name}-${bmi}`} d={regionPath(plan, name, bmi)} fill="none" stroke={RAMP[i % RAMP.length]} strokeWidth={5} strokeLinejoin="round" opacity={0.9} />
+        {bmis.map((bmi, i) =>
+          REGION_NAMES.map((region) => (
+            <path key={`${region}-${bmi}`} d={regionPath(plan, region, bmi)} fill="none" stroke={RAMP[i % RAMP.length]} strokeWidth={5} strokeLinejoin="round" opacity={0.9} />
           )),
         )}
       </svg>
       <Label x={ox + overlayW / 2} y={top + figH + 36} size={18} anchor="middle" weight={700}>Regions overlaid</Label>
-      {MORPH_BMIS.map((bmi, i) => (
+      {bmis.map((bmi, i) => (
         <g key={bmi}>
           <rect x={ox + 22 + i * 38} y={top + figH + 48} width={14} height={14} rx={3} fill={RAMP[i % RAMP.length]} />
           <Label x={ox + 38 + i * 38} y={top + figH + 60} size={12} color={MUTED}>{String(bmi)}</Label>
@@ -260,14 +267,14 @@ function sheetMorph(): string {
     <>
       <rect width={W} height={H} fill={BG} />
       <Label x={48} y={64} size={40} weight={700}>True Proportions</Label>
-      <Label x={48} y={100} size={22} color={MUTED}>{`${TEMPLATE} · neutral mood · piecewise lerp between keyframes 17 / 25 / 40`}</Label>
+      <Label x={48} y={100} size={22} color={MUTED}>{`${TEMPLATE} · neutral mood · ${subtitle}`}</Label>
       {cells}
       {overlay}
     </>,
     W,
     H,
   )
-  return write(`morph-${TEMPLATE}`, svg, W)
+  return write(`${name}-${TEMPLATE}`, svg, W)
 }
 
 function sheetPhone(): string {
@@ -442,11 +449,11 @@ function sheetProps(): string {
 }
 
 /**
- * A figure rasterised once at 2x the canvas width, as a data URI. Zoomed crops embed this image
+ * A figure rasterised once at `scale`x the canvas width, as a data URI. Zoomed crops embed this image
  * instead of re-rendering the vector figure through a clipped viewport: resvg 2.6 aborts when a
  * filtered group (the skin filter) lies entirely outside the visible area.
  */
-function figureImage(cell: Cell): string {
+function figureImage(cell: Cell, scale = 2): string {
   const w = AVATAR_WIDTH
   const h = AVATAR_HEIGHT
   const svg = toSvg(
@@ -457,7 +464,7 @@ function figureImage(cell: Cell): string {
     w,
     h,
   )
-  return `data:image/png;base64,${rasterise(svg, w * 2).toString('base64')}`
+  return `data:image/png;base64,${rasterise(svg, w * scale).toString('base64')}`
 }
 
 /** Zoomed crops for the critic items: shoulders (arm-outline wedge), faces (health cues), arms and hips. */
@@ -517,11 +524,205 @@ function sheetDetail(): string {
   return write('detail', svg, W)
 }
 
+
+const TEMPLATE_NAMES: { base: BodyBase; label: string }[] = [
+  { base: 'belly-forward', label: 'Around the middle' },
+  { base: 'hip-forward', label: 'Around the hips' },
+  { base: 'neutral', label: 'In between' },
+]
+
+/** The three bodies side by side at BMI 22 / 30 / 38 / 44, neutral mood: where the distributions differ. */
+function sheetTemplates(): string {
+  const bmis = [22, 30, 38, 44]
+  const figH = 600
+  const fw = (figH * AVATAR_WIDTH) / AVATAR_HEIGHT
+  const pad = 14
+  const cardW = 3 * fw + 4 * pad
+  const cardH = figH + 90
+  const gap = 20
+  const left = 36
+  const top = 120
+  const cols = 2
+  const W = left * 2 + cols * cardW + (cols - 1) * gap
+  const cards = bmis.map((bmi, i) => {
+    const x = left + (i % cols) * (cardW + gap)
+    const y = top + Math.floor(i / cols) * (cardH + gap)
+    return (
+      <g key={bmi}>
+        <rect x={x} y={y} width={cardW} height={cardH} rx={16} fill={CARD} />
+        {TEMPLATE_NAMES.map((t, c) => (
+          <g key={t.base}>
+            <Figure cell={{ bmi, m: 0, bodyBase: t.base, key: `t${bmi}${t.base}` }} x={x + pad + c * (fw + pad)} y={y + 8} h={figH} />
+            <Label x={x + pad + c * (fw + pad) + fw / 2} y={y + figH + 34} size={16} anchor="middle" weight={700}>{t.label}</Label>
+            <Label x={x + pad + c * (fw + pad) + fw / 2} y={y + figH + 56} size={13} anchor="middle" color={MUTED}>{t.base}</Label>
+          </g>
+        ))}
+        <Label x={x + cardW / 2} y={y + figH + 80} size={15} anchor="middle" color={MUTED}>{`BMI ${bmi}`}</Label>
+      </g>
+    )
+  })
+  const H = top + 2 * (cardH + gap) + 10
+  const svg = toSvg(
+    <>
+      <rect width={W} height={H} fill={BG} />
+      <Label x={left} y={56} size={36} weight={700}>Body distribution</Label>
+      <Label x={left} y={90} size={18} color={MUTED}>Same height, same head, same neutral mood: only where the body carries weight differs. Left to right: belly-forward, hip-forward, 50/50.</Label>
+      {cards}
+    </>,
+    W,
+    H,
+  )
+  return write('templates', svg, W)
+}
+
+const SKINS: { name: string; tone: AvatarLook['skinTone'] }[] = [
+  { name: 'light skin', tone: 'fair' },
+  { name: 'dark skin', tone: 'black' },
+]
+
+/** Whole body in a light and a dark skin tone from just under normal to well past the keyframes. */
+function sheetTones(): string {
+  const bmis = [18.5, 25, 30, 35, 40, 44]
+  const figH = 560
+  const fw = (figH * AVATAR_WIDTH) / AVATAR_HEIGHT
+  const cellW = fw + 24
+  const cellH = figH + 54
+  const gap = 14
+  const left = 130
+  const top = 110
+  const W = left + bmis.length * (cellW + gap) + 20
+  const cells = SKINS.flatMap((skin, r) =>
+    bmis.map((bmi, c) => {
+      const x = left + c * (cellW + gap)
+      const y = top + r * (cellH + gap)
+      return (
+        <g key={`${skin.tone}${bmi}`}>
+          <rect x={x} y={y} width={cellW} height={cellH} rx={14} fill={CARD} />
+          <Figure cell={{ bmi, m: 0, look: { skinTone: skin.tone }, key: `k${skin.tone}${bmi}` }} x={x + 12} y={y + 8} h={figH} />
+          <Label x={x + cellW / 2} y={y + cellH - 16} size={16} anchor="middle">{`BMI ${bmi}`}</Label>
+        </g>
+      )
+    }),
+  )
+  const H = top + 2 * (cellH + gap) + 10
+  const svg = toSvg(
+    <>
+      <rect width={W} height={H} fill={BG} />
+      <Label x={36} y={52} size={30} weight={700}>{`Skin tones · ${TEMPLATE}`}</Label>
+      <Label x={36} y={80} size={15} color={MUTED}>Health tint, outline and shading read on a light and a dark skin tone</Label>
+      {SKINS.map((skin, r) => (
+        <Label key={skin.tone} x={36} y={top + r * (cellH + gap) + cellH / 2} size={17} weight={700}>{skin.name}</Label>
+      ))}
+      {cells}
+    </>,
+    W,
+    H,
+  )
+  return write(`tones-${TEMPLATE}`, svg, W)
+}
+
+/** Head / neck / collar crops at every BMI and mood in both skin tones: the join must stay clean. */
+function sheetJoins(): string {
+  const bmis = [14, 17, 20, 25, 30, 35, 40, 48]
+  const box: [number, number, number, number] = [250, 600, 500, 420]
+  const cw = 190
+  const ch = (cw * box[3]) / box[2]
+  const gap = 8
+  const left = 96
+  const top = 120
+  const cols = SKINS.flatMap((skin) => [-1, 0, 1].map((m) => ({ skin, m })))
+  const W = left + cols.length * (cw + gap) + 20
+  const H = top + bmis.length * (ch + gap) + 20
+  const cells = bmis.flatMap((bmi, r) =>
+    cols.map(({ skin, m }, c) => {
+      const img = figureImage({ bmi, m, look: { skinTone: skin.tone }, key: `j${skin.tone}${bmi}${m}` }, 1)
+      return (
+        <svg key={`${skin.tone}${bmi}${m}`} x={left + c * (cw + gap)} y={top + r * (ch + gap)} width={cw} height={ch} viewBox={box.join(' ')} preserveAspectRatio="xMidYMid slice" overflow="hidden">
+          <rect x={box[0]} y={box[1]} width={box[2]} height={box[3]} fill={CARD} />
+          <image href={img} x={0} y={0} width={AVATAR_WIDTH} height={AVATAR_HEIGHT} />
+        </svg>
+      )
+    }),
+  )
+  const svg = toSvg(
+    <>
+      <rect width={W} height={H} fill={BG} />
+      <Label x={36} y={46} size={28} weight={700}>{`Head and neck join · ${TEMPLATE}`}</Label>
+      <Label x={36} y={72} size={14} color={MUTED}>Columns: frown / neutral / smile on light skin, then on dark skin. Rows: BMI.</Label>
+      {cols.map(({ skin, m }, c) => (
+        <Label key={`${skin.tone}${m}`} x={left + c * (cw + gap) + cw / 2} y={top - 10} size={13} anchor="middle" color={MUTED}>{`${skin.tone === 'fair' ? 'light' : 'dark'} · ${m === -1 ? 'frown' : m === 0 ? 'neutral' : 'smile'}`}</Label>
+      ))}
+      {bmis.map((bmi, r) => (
+        <Label key={bmi} x={36} y={top + r * (ch + gap) + ch / 2 + 5} size={16} weight={700}>{`BMI ${bmi}`}</Label>
+      ))}
+      {cells}
+    </>,
+    W,
+    H,
+  )
+  return write(`joins-${TEMPLATE}`, svg, W)
+}
+
+
+/** Torso / hem / hips and the legs of the three bodies zoomed in: waist definition, hem line, hip and thigh width, knees, shoes. */
+function sheetHips(): string {
+  const rows: { bmi: number; part: string; box: [number, number, number, number] }[] = [
+    { bmi: 30, part: 'torso', box: [60, 780, 880, 1100] },
+    { bmi: 40, part: 'torso', box: [60, 780, 880, 1100] },
+    { bmi: 44, part: 'torso', box: [60, 780, 880, 1100] },
+    { bmi: 40, part: 'legs', box: [60, 1400, 880, 1330] },
+    { bmi: 40, part: 'hands', box: [40, 1360, 380, 420] },
+  ]
+  const cw = 440
+  const gap = 10
+  const left = 100
+  const top = 100
+  const heights = rows.map((r) => (cw * r.box[3]) / r.box[2])
+  const ys = heights.map((_, i) => top + heights.slice(0, i).reduce((acc, h) => acc + h + gap + 26, 0))
+  const W = left + 3 * (cw + gap) + 10
+  const H = (ys[ys.length - 1] ?? 0) + (heights[heights.length - 1] ?? 0) + 40
+  const cells = rows.flatMap((row, r) =>
+    TEMPLATE_NAMES.map((t, c) => {
+      const img = figureImage({ bmi: row.bmi, m: 0, bodyBase: t.base, key: `h${row.bmi}${row.part}${t.base}` }, 1)
+      const y = ys[r] ?? 0
+      const ch = heights[r] ?? 0
+      return (
+        <g key={`${row.bmi}${row.part}${t.base}`}>
+          <svg x={left + c * (cw + gap)} y={y} width={cw} height={ch} viewBox={row.box.join(' ')} preserveAspectRatio="xMidYMid slice" overflow="hidden">
+            <rect x={row.box[0]} y={row.box[1]} width={row.box[2]} height={row.box[3]} fill={CARD} />
+            <image href={img} x={0} y={0} width={AVATAR_WIDTH} height={AVATAR_HEIGHT} />
+          </svg>
+          <Label x={left + c * (cw + gap) + cw / 2} y={y + ch + 18} size={14} anchor="middle" color={MUTED}>{`BMI ${row.bmi} · ${t.base}`}</Label>
+        </g>
+      )
+    }),
+  )
+  const svg = toSvg(
+    <>
+      <rect width={W} height={H} fill={BG} />
+      <Label x={36} y={46} size={28} weight={700}>Torso, hips and legs</Label>
+      <Label x={36} y={72} size={14} color={MUTED}>Left to right: belly-forward, hip-forward, 50/50</Label>
+      {rows.map((row, r) => (
+        <Label key={`${row.bmi}${row.part}`} x={20} y={(ys[r] ?? 0) + (heights[r] ?? 0) / 2} size={16} weight={700}>{`BMI ${row.bmi}`}</Label>
+      ))}
+      {cells}
+    </>,
+    W,
+    H,
+  )
+  return write('hips', svg, W)
+}
+
 // ---------------------------------------------------------------------------------------------
 
 const SHEETS: Record<string, () => string> = {
   sheet: sheetMain,
   morph: sheetMorph,
+  offkey: sheetOffKey,
+  tones: sheetTones,
+  joins: sheetJoins,
+  templates: sheetTemplates,
+  hips: sheetHips,
   phone: sheetPhone,
   looks: sheetLooks,
   literal: sheetLiteral,
@@ -529,18 +730,26 @@ const SHEETS: Record<string, () => string> = {
   detail: sheetDetail,
 }
 
+/** Sheets named after the body they draw: without --template they are written for all three bodies. */
+const PER_TEMPLATE = new Set(['sheet', 'morph', 'offkey', 'tones', 'joins'])
+const ALL_TEMPLATES: BodyBase[] = ['belly-forward', 'hip-forward', 'neutral']
+
 function main(): void {
   const args = process.argv.slice(2)
   const tpl = args.find((a) => a.startsWith('--template='))?.slice('--template='.length)
-  if (tpl === 'belly-forward' || tpl === 'hip-forward' || tpl === 'neutral') TEMPLATE = tpl
-  else if (tpl) throw new Error(`unknown template '${tpl}' (belly-forward | hip-forward | neutral)`)
+  let only: BodyBase | undefined
+  if (tpl === 'belly-forward' || tpl === 'hip-forward' || tpl === 'neutral') only = tpl
+  else if (tpl && tpl !== 'all') throw new Error(`unknown template '${tpl}' (belly-forward | hip-forward | neutral | all)`)
   const names = args.filter((a) => !a.startsWith('--'))
   const wanted = names.length ? names : Object.keys(SHEETS)
   assertFonts()
   for (const name of wanted) {
     const make = SHEETS[name]
     if (!make) throw new Error(`unknown sheet '${name}' (${Object.keys(SHEETS).join(', ')})`)
-    console.log(`[avatar-sheet] wrote ${make()}`)
+    for (const base of PER_TEMPLATE.has(name) ? (only ? [only] : ALL_TEMPLATES) : [only ?? 'belly-forward']) {
+      TEMPLATE = base
+      console.log(`[avatar-sheet] wrote ${make()}`)
+    }
   }
 }
 

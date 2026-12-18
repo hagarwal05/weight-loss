@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { deleteSetting, exportBackup, getSetting, goalRepo, profileRepo, SETTING_KEYS, setSetting, weightRepo, wipeAllData, type MirrorDB } from '@/db'
+import { closeSheet, sheetStore } from '@/app/sheets'
 import { KG_PER_LB } from '@/domain'
 import { cleanupApp, mockStandalone, renderApp, restoreMatchMedia, testToday } from '@/features/settings/testApp'
 import { disposeDb, installJsdomBlobPolyfill, useFreshAppDb } from '@/test/db'
@@ -63,6 +64,7 @@ describe('install gate', () => {
 
 describe('onboarding steps', () => {
   beforeEach(() => mockStandalone(true))
+  afterEach(() => closeSheet())
 
   it('happy path writes the profile, first weigh-in, goal and the done flag', async () => {
     const u = user()
@@ -94,6 +96,20 @@ describe('onboarding steps', () => {
     expect(await goalRepo.getActiveGoal()).toMatchObject({ targetKg: 72, startKg: 82.5, startDate: today, targetDate: null })
     // The app is now on the tabs.
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+  })
+
+  it('"Adjust body shape" finishes setup and opens the editor on the Body tab; "Start and edit my look" on Look', async () => {
+    const u = user()
+    await renderApp()
+    await fillAbout(u)
+    await u.click(screen.getByRole('button', { name: 'Next' }))
+    await u.type(await screen.findByLabelText('Your weight today'), '80')
+    await u.click(screen.getByRole('button', { name: 'Next' }))
+    await screen.findByRole('heading', { name: 'Meet your avatar' })
+    await u.click(screen.getByRole('button', { name: 'Adjust body shape' }))
+    await waitFor(() => expect(sheetStore.get().current).toEqual({ kind: 'avatar-editor', tab: 'body' }))
+    await waitFor(async () => expect(await getSetting(SETTING_KEYS.onboardingDone, false)).toBe(true))
+    expect(await screen.findByRole('tab', { name: 'Body', selected: true })).toBeInTheDocument()
   })
 
   it('asks the browser for persistent storage when running as an installed app', async () => {

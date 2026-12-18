@@ -174,6 +174,7 @@ export function HomeScreen() {
               m={failed ? 0 : params.m}
               look={avatar.look}
               settings={avatar.settings}
+              lowRange={!failed && params.underweight}
               animate={motionOn}
               reaction={reaction}
               onReactionDone={onReactionDone}

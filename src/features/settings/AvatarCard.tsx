@@ -1,4 +1,4 @@
-import { Pencil, Smile } from 'lucide-react'
+import { Pencil, Ruler, Smile } from 'lucide-react'
 import { toast } from 'sonner'
 import { openSheet } from '@/app/sheets'
 import type { AppState } from '@/app/state/useAppState'
@@ -53,12 +53,16 @@ export function AvatarCard({ app }: { app: AppState }) {
       {/* Wraps: at large text the rem-sized preview takes the row, and the button must drop below it, not off the card. */}
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex h-36 w-24 shrink-0 items-end justify-center rounded-2xl bg-[linear-gradient(to_bottom,var(--hero-from),var(--hero-to))] px-1 pt-2">
-          <AvatarView bmi={params.bmi ?? Number.NaN} m={params.m} look={look} settings={settings} height="100%" animate={false} />
+          <AvatarView bmi={params.bmi ?? Number.NaN} m={params.m} look={look} settings={settings} lowRange={params.underweight} height="100%" animate={false} />
         </div>
         <div className="flex min-w-[9rem] flex-1 flex-col items-start gap-2">
           <Button variant="outline" onClick={() => openSheet({ kind: 'avatar-editor' })}>
             <Pencil aria-hidden="true" />
             Edit look
+          </Button>
+          <Button variant="outline" onClick={() => openSheet({ kind: 'avatar-editor', tab: 'body' })}>
+            <Ruler aria-hidden="true" />
+            Adjust body shape
           </Button>
         </div>
       </div>

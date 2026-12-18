@@ -2,7 +2,8 @@
  * The full figure: back hair, body, front head, composited in body units (the head is drawn at its
  * natural 1000-unit scale and NEVER scaled: identity lives in the head, weight in the body).
  *
- * The viewBox is AVATAR_VIEWBOX = "0 0 1000 2730": the sole is at ~2697 and the tallest hair (afro
+ * The viewBox is AVATAR_VIEWBOX = "0 0 1000 2730" at the default proportions (figureHeight() for
+ * others, since the floor moves): the sole is at ~2697 and the tallest hair (afro
  * y ~20, bun/beanie y ~56 before the hat's 1.12 scale) needs room above the 233 face top. The mockup
  * canvas started at y = 140, which clipped every tall hairstyle and hat; this one does not.
  *
@@ -12,6 +13,7 @@
 import { memo, useMemo, type ReactElement } from 'react'
 import { BeanHead, type Stroke } from './head/BeanHead'
 import { LowerBody, Torso, OUTLINE_COLOR, OUTLINE_WIDTH, type CssVars } from './body/Body'
+import { BASE_FIGURE_HEIGHT } from './body/proportions'
 import { planFor } from './body/templates'
 import type { BodyBase, HealthStyle } from './config'
 import type { ResolvedLook } from './palettes'
@@ -19,7 +21,8 @@ import { clamp } from './lib/path'
 import { faceCues, faceFullnessFor, healthFilter, isIdentityFilter, type HealthFilterValues, type Vitality } from './vitality'
 
 export const AVATAR_WIDTH = 1000
-export const AVATAR_HEIGHT = 2730
+/** Default-proportions values; AvatarView uses figureHeight() for other proportions. */
+export const AVATAR_HEIGHT = BASE_FIGURE_HEIGHT
 export const AVATAR_VIEWBOX = `0 0 ${AVATAR_WIDTH} ${AVATAR_HEIGHT}`
 
 const OUTLINE: Stroke = { color: OUTLINE_COLOR, width: OUTLINE_WIDTH }
@@ -158,7 +161,7 @@ function FigureImpl(a: FigureArgs): ReactElement {
             <BeanHead {...headBack} layer="back" />
           </g>
         </g>
-        <LowerBody plan={plan} bmi={bmi} idPrefix={idPrefix} />
+        <LowerBody plan={plan} bmi={bmi} idPrefix={idPrefix} height={look.height} shoulders={look.shoulders} hips={look.hips} />
         {/* Pose wrappers: the shoulder drop (mood + slump) and the breathing CSS live here so the
             memoised Torso is skipped on every frame the BMI is not moving. */}
         <g transform={shoulderDy === 0 ? undefined : `translate(0 ${shoulderDy})`}>
@@ -172,6 +175,10 @@ function FigureImpl(a: FigureArgs): ReactElement {
               teeBase={look.clothing.base}
               teeShadow={look.clothing.shadow}
               skinFilterId={skinFilterId}
+              height={look.height}
+              shoulders={look.shoulders}
+              hips={look.hips}
+              chest={look.chest}
             />
           </g>
         </g>

@@ -10,6 +10,9 @@ import { AvatarView } from './AvatarView'
 import {
   BODY_BASES,
   BODY_CHANGES,
+  BUILD_LIMIT,
+  BUILD_STEP,
+  CHEST_SHAPES,
   DEFAULT_AVATAR_LOOK,
   DEFAULT_AVATAR_SETTINGS,
   HEALTH_STYLES,
@@ -28,7 +31,7 @@ import {
   type ChoiceOption,
   type ColorOption,
 } from './palettes'
-import { describeAvatar, shapeBmiFor } from './render'
+import { calibratedShapeBmi, describeAvatar, TWEAK_FULL_BMI } from './render'
 import type { AvatarReaction } from './useAvatarMotion'
 import { vitality } from './vitality'
 
@@ -169,11 +172,12 @@ export function AvatarLab(): ReactElement {
     healthStyle: DEFAULT_AVATAR_SETTINGS.healthStyle,
   })
   const [animate, setAnimate] = useState(true)
+  const [lowRange, setLowRange] = useState(false)
   const [reaction, setReaction] = useState<AvatarReaction | null>(null)
   const fps = useFps()
   const set = <K extends keyof AvatarLook>(key: K, value: AvatarLook[K]) => setLook((l) => ({ ...l, [key]: value }))
 
-  const shape = shapeBmiFor(bmi, settings.bodyChanges)
+  const shape = calibratedShapeBmi(bmi, settings.bodyChanges, look.build, lowRange)
   const v = vitality(bmi)
   const chip = healthChip(bmiBand(bmi))
   const play = (kind: AvatarReaction) => setReaction(kind)
@@ -188,6 +192,7 @@ export function AvatarLab(): ReactElement {
               m={m}
               look={look}
               settings={settings}
+              lowRange={lowRange}
               animate={animate}
               reaction={reaction}
               onReactionDone={() => setReaction(null)}
@@ -237,10 +242,32 @@ export function AvatarLab(): ReactElement {
         </div>
       </Section>
 
+      <Section title="Proportions">
+        <Slider label="Height" value={look.height} min={-1} max={1} step={0.05} format={fmtSigned} onChange={(v) => set('height', v)} />
+        <Slider label="Shoulders" value={look.shoulders} min={-1} max={1} step={0.05} format={fmtSigned} onChange={(v) => set('shoulders', v)} />
+        <Slider label="Hips" value={look.hips} min={-1} max={1} step={0.05} format={fmtSigned} onChange={(v) => set('hips', v)} />
+        <Slider label="Build (BMI units)" value={look.build} min={-BUILD_LIMIT} max={BUILD_LIMIT} step={BUILD_STEP} format={fmt1} onChange={(v) => set('build', v)} />
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+          <input type="checkbox" checked={lowRange} onChange={(e) => setLowRange(e.target.checked)} className="size-5" />
+          Low range flag (params.underweight, holds a few days past 18.5)
+        </label>
+        <p className="text-sm text-muted-foreground">
+          Build, Shoulders and Hips are not drawn while the real BMI is under 18.5 or the flag is on, fade in up to BMI {TWEAK_FULL_BMI}, and never draw a body narrower than the default 18.5 figure (render.ts).
+        </p>
+        <button
+          type="button"
+          onClick={() => setLook((l) => ({ ...l, height: 0, shoulders: 0, hips: 0, build: 0, chest: 'flat' }))}
+          className="min-h-11 self-start rounded-full border px-4 text-sm font-medium"
+        >
+          Reset proportions
+        </button>
+      </Section>
+
       <Section title="Settings">
         <Segmented label="Body changes" value={settings.bodyChanges} options={BODY_CHANGES} onChange={(bodyChanges) => setSettings((s) => ({ ...s, bodyChanges }))} />
         <Segmented label="Health style" value={settings.healthStyle} options={HEALTH_STYLES} onChange={(healthStyle) => setSettings((s) => ({ ...s, healthStyle }))} />
         <Segmented label="Body base" value={look.bodyBase} options={BODY_BASES} onChange={(b) => set('bodyBase', b)} />
+        <Segmented label="Chest" value={look.chest} options={CHEST_SHAPES} onChange={(c) => set('chest', c)} />
         <label className="flex min-h-11 items-center gap-3 font-medium">
           <input type="checkbox" checked={animate} onChange={(e) => setAnimate(e.target.checked)} className="size-5" />
           Animate (off = static pose, instant changes)

@@ -80,6 +80,15 @@ describe('You tab', () => {
       await u.click(screen.getByRole('button', { name: 'Edit look' }))
       expect(sheetStore.get().current).toEqual({ kind: 'avatar-editor' })
     })
+
+    it('"Adjust body shape" opens the editor straight on the Body tab', async () => {
+      const u = await openYou()
+      await screen.findByRole('region', { name: 'Avatar' })
+      await u.click(screen.getByRole('button', { name: 'Adjust body shape' }))
+      expect(sheetStore.get().current).toEqual({ kind: 'avatar-editor', tab: 'body' })
+      expect(await screen.findByRole('tab', { name: 'Body', selected: true })).toBeInTheDocument()
+      expect(await screen.findByRole('slider', { name: 'Height' })).toBeInTheDocument()
+    })
   })
 
   describe('avatar toggles persist', () => {
